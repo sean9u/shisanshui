@@ -168,6 +168,7 @@ select option{background:#0b3529}
 .anaBox .verdict.good{color:#8ce6a6}
 .anaBox .verdict.hint{color:#ffd899}
 .anaBox .anaCards{display:flex;gap:3px;flex-wrap:wrap;margin:4px 0 6px}
+#anaOverlay .anaBox{border-top:0;margin-top:0;padding-top:0}
 .histList{max-height:56vh}
 .histItem{border-bottom:1px solid rgba(255,255,255,.08);padding:7px 0}
 .histHead{display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer}
@@ -206,6 +207,9 @@ select option{background:#0b3529}
   padding:10px 16px;border-radius:999px;font-size:13px;opacity:0;pointer-events:none;transition:.22s;
   max-width:86vw;text-align:center}
 .toast.on{opacity:1;transform:translate(-50%,0)}
+
+.fab{position:fixed;right:14px;bottom:14px;z-index:58;width:auto;padding:10px 18px;
+  border-radius:999px;box-shadow:0 10px 26px rgba(0,0,0,.5);font-size:13px}
 
 @media (min-width:600px){
   :root{--cw:44px;--ch:62px}
@@ -336,6 +340,17 @@ select option{background:#0b3529}
   </section>
 </div>
 
+<!-- AI 分析 -->
+<div class="overlay" id="anaOverlay" hidden>
+  <div class="modal">
+    <h3>AI 分析最优牌型</h3>
+    <div class="anaBox" id="anaBox"></div>
+    <div class="modalFoot">
+      <button class="btn primary" id="btnAnaClose">关闭</button>
+    </div>
+  </div>
+</div>
+
 <!-- 结算 -->
 <div class="overlay" id="resOverlay" hidden>
   <div class="modal">
@@ -344,12 +359,12 @@ select option{background:#0b3529}
     <div class="detail" id="resDetail"></div>
     <div class="anaWrap">
       <button class="btn ghost" id="btnAna">AI 分析最优牌型</button>
-      <div id="anaBox" class="anaBox" hidden></div>
     </div>
     <div class="modalFoot">
       <button class="btn primary" id="btnNext">下一局</button>
       <p class="tip" id="nextTip" hidden>等房主开下一局…</p>
       <div class="row" style="margin-top:8px">
+        <button class="btn ghost sm" id="btnResClose">关闭</button>
         <button class="btn ghost sm" id="btnHist2">我的战绩</button>
         <button class="btn ghost sm" id="btnExit2">退出房间</button>
       </div>
@@ -392,6 +407,7 @@ select option{background:#0b3529}
 </div>
 
 <div class="toast" id="toast"></div>
+<button class="btn primary fab" id="btnResOpen" hidden>本局结算</button>
 <script src="/engine.js"></script>
 <script src="/app.js"></script>
 </body>
