@@ -1,0 +1,1449 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>十三水 · 武汉打法</title>
+<style>
+:root{
+  --felt:#0d3b2e; --gold:#d8b062; --gold2:#f3dcaa; --line:rgba(216,176,98,.26);
+  --card-w:44px; --card-h:62px; --panel:rgba(6,26,20,.62);
+}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+html,body{margin:0;padding:0}
+body{
+  min-height:100vh;
+  background:radial-gradient(1200px 720px at 50% -8%, #17604a 0%, #0b3529 42%, #05150f 100%) fixed;
+  color:#e9f3ee;
+  font-family:"PingFang SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+button{font-family:inherit}
+.app{max-width:1180px;margin:0 auto;padding:14px 16px 26px}
+
+/* ===== 顶栏 ===== */
+.bar{
+  position:sticky;top:0;z-index:30;
+  display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+  padding:10px 14px;margin:0 -4px 14px;
+  background:linear-gradient(180deg,rgba(6,24,18,.94),rgba(6,24,18,.72));
+  backdrop-filter:blur(8px);
+  border:1px solid var(--line);border-radius:14px;
+}
+.brand{display:flex;align-items:center;gap:8px;font-weight:800;letter-spacing:.5px}
+.brand .logo{display:inline-flex;width:26px;height:26px;align-items:center;justify-content:center;
+  border-radius:8px;background:linear-gradient(160deg,var(--gold2),var(--gold));color:#1b1204;font-size:15px}
+.brand .sub{font-weight:500;font-size:12px;color:#a9c3b6;letter-spacing:0}
+.stats{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.pill{font-size:12px;color:#bcd3c7;background:rgba(255,255,255,.05);border:1px solid var(--line);
+  padding:5px 10px;border-radius:999px;white-space:nowrap}
+.pill b{color:var(--gold2);font-size:13px}
+.pill.warn{color:#ffd9a0;border-color:rgba(255,180,90,.5);background:rgba(255,150,60,.12)}
+.actions{display:flex;gap:8px}
+.btn{
+  border:1px solid var(--line);background:rgba(255,255,255,.06);color:#e7f1ec;
+  padding:8px 14px;border-radius:10px;font-size:13px;cursor:pointer;transition:.15s;
+}
+.btn:hover{background:rgba(255,255,255,.12);border-color:rgba(216,176,98,.55)}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:linear-gradient(160deg,var(--gold2),var(--gold));color:#221a06;font-weight:800;border-color:transparent}
+.btn.primary:hover{filter:brightness(1.06)}
+.btn.ghost{background:transparent}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+
+/* ===== AI 座位 ===== */
+.aiRow{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:12px}
+.aiPanel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 11px}
+.aiHead{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.aiHead .name{font-weight:700;font-size:14px;color:var(--gold2)}
+.aiHead .tag{font-size:11px;color:#9fb9ac;background:rgba(255,255,255,.06);border-radius:999px;padding:2px 8px}
+.aiHead .tag.sp{color:#ffe0a3;background:rgba(255,170,60,.16)}
+.aiHead .tag.bad{color:#ffb6b6;background:rgba(255,80,80,.16)}
+.aiRows{display:flex;flex-direction:column;gap:3px}
+.li{display:flex;align-items:center;gap:6px;min-height:22px}
+.li .lb{width:26px;flex:none;font-size:11px;color:#93b0a2}
+.li .cs{display:flex;gap:3px;flex-wrap:wrap}
+.li .ht{font-size:11px;color:#cfe3d8;margin-left:2px}
+.aiScore{margin-top:6px;font-size:12px;color:#9fb9ac}
+.aiScore b{font-size:14px}
+.plus{color:#8ce6a6}.minus{color:#ff9b9b}.zero{color:#b9c9c0}
+
+/* ===== 提示条 ===== */
+.notice{margin-bottom:12px;border-radius:12px;padding:10px 14px;font-size:13px;display:flex;
+  align-items:center;gap:12px;flex-wrap:wrap;border:1px solid transparent}
+.notice.good{background:rgba(120,230,150,.12);border-color:rgba(120,230,150,.4);color:#c9f7d6}
+.notice.bad{background:rgba(255,90,90,.12);border-color:rgba(255,90,90,.42);color:#ffcfcf}
+.notice.info{background:rgba(120,180,255,.1);border-color:rgba(120,180,255,.35);color:#cfe0ff}
+.notice .btn{padding:6px 12px;font-size:12px}
+
+/* ===== 我的区域 ===== */
+.me{background:linear-gradient(180deg,rgba(10,42,33,.72),rgba(5,22,17,.86));
+  border:1px solid var(--line);border-radius:16px;padding:10px 12px 12px}
+.rows{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+.rowBox{display:flex;align-items:center;gap:10px;padding:4px 8px;border-radius:12px;
+  border:1px dashed rgba(216,176,98,.22);transition:.15s;cursor:pointer}
+.rowBox.active{border-color:rgba(216,176,98,.85);background:rgba(216,176,98,.08)}
+.rowBox.full{border-style:solid;border-color:rgba(216,176,98,.35)}
+.rowLabel{width:96px;flex:none;display:flex;flex-direction:column;gap:2px}
+.rowLabel .t{font-size:13px;font-weight:700;color:var(--gold2)}
+.rowLabel .c{font-size:11px;color:#8fae9f}
+.slot{display:flex;gap:5px;flex-wrap:wrap;min-height:58px;align-items:center;flex:1}
+.slot .ph{font-size:12px;color:#6f8f81}
+.htype{font-size:12px;color:#cfe3d8;margin-left:4px;white-space:nowrap}
+.htype em{font-style:normal;color:#ffe0a3;font-weight:700}
+
+/* ===== 手牌 ===== */
+.handWrap{border-top:1px solid rgba(255,255,255,.07);padding-top:10px}
+.handHead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap}
+.handHead .l{font-size:13px;color:#cfe3d8}
+.handHead .l b{color:var(--gold2)}
+.handHead .hint{font-size:11px;color:#7f9c8f}
+.hand{display:flex;gap:6px;flex-wrap:wrap;min-height:62px;align-items:center;padding:12px 2px 4px}
+.btnRow{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}
+.btnRow .btn{flex:1;min-width:110px;padding:10px 14px}
+
+/* ===== 扑克牌 ===== */
+.card{
+  width:var(--card-w);height:var(--card-h);border-radius:7px;flex:none;
+  background:linear-gradient(160deg,#fff,#f1efe7);color:#16221e;
+  box-shadow:0 2px 6px rgba(0,0,0,.45),inset 0 0 0 1px rgba(0,0,0,.08);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  font-weight:800;line-height:1;user-select:none;position:relative;
+  transition:transform .12s ease,box-shadow .12s ease;cursor:pointer;
+}
+.card .r{font-size:16px;letter-spacing:-.5px}
+.card .s{font-size:17px;margin-top:3px}
+.card.red{color:#c8203c}
+.card.sel{transform:translateY(-13px);box-shadow:0 8px 16px rgba(0,0,0,.55),0 0 0 2px var(--gold)}
+.card.back{background:repeating-linear-gradient(45deg,#17385f 0 6px,#1e4a7d 6px 12px);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),0 2px 6px rgba(0,0,0,.4);cursor:default}
+.card.back::after{content:"";position:absolute;inset:5px;border:1px solid rgba(255,255,255,.22);border-radius:4px}
+.card.mini{width:24px;height:33px;border-radius:5px}
+.card.mini .r{font-size:9px}
+.card.mini .s{font-size:9px;margin-top:1px}
+
+/* ===== 弹层 ===== */
+.overlay{position:fixed;inset:0;z-index:60;background:rgba(3,12,9,.72);backdrop-filter:blur(4px);
+  display:flex;align-items:flex-start;justify-content:center;padding:18px;overflow:auto}
+.modal{margin:auto;width:100%;max-width:460px;background:linear-gradient(180deg,#0f3a2c,#08241b);
+  border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+.modal.wide{max-width:980px}
+.modal h3{margin:0 0 14px;font-size:17px;color:var(--gold2);font-weight:800}
+.modalFoot{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+.field{display:flex;flex-direction:column;gap:10px;font-size:13px;color:#cfe3d8}
+.field input[type=number]{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);
+  background:rgba(255,255,255,.06);color:#fff;font-size:15px;outline:none}
+.field input[type=number]:focus{border-color:var(--gold)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chips button{border:1px solid var(--line);background:rgba(255,255,255,.05);color:#dfeee7;
+  padding:7px 12px;border-radius:999px;font-size:12px;cursor:pointer}
+.chips button:hover{border-color:var(--gold);color:#fff}
+.chips button.on{background:linear-gradient(160deg,var(--gold2),var(--gold));color:#221a06;font-weight:700;border-color:transparent}
+.tipLine{font-size:12px;color:#8fae9f;line-height:1.7}
+
+/* ===== 结算 ===== */
+.resGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.resCol{background:rgba(0,0,0,.22);border:1px solid var(--line);border-radius:12px;padding:10px}
+.resName{font-size:13px;font-weight:700;color:var(--gold2);margin-bottom:4px}
+.resDelta{font-size:18px;font-weight:800;margin-bottom:8px}
+.resRow{display:flex;align-items:center;gap:5px;margin-bottom:6px;flex-wrap:wrap}
+.resRow .lb{font-size:11px;color:#93b0a2;width:26px;flex:none}
+.resRow .ht{font-size:11px;color:#cfe3d8}
+.spNote{font-size:12px;color:#ffe0a3;margin-bottom:8px;font-weight:700}
+.spNote.bad{color:#ffb6b6}
+.miniCards{display:flex;flex-wrap:wrap;gap:3px}
+.detail{margin-top:14px;border-top:1px solid rgba(255,255,255,.09);padding-top:12px;
+  font-size:12.5px;color:#c3d6cc;line-height:2;max-height:210px;overflow:auto}
+.detail .ln{display:flex;gap:8px;align-items:baseline}
+.detail .ln b{color:var(--gold2)}
+.detail .ln .rk{color:#7f9c8f;font-size:11px;flex:none;width:88px}
+.detail .ln.sp b{color:#ffe0a3}
+
+/* ===== toast ===== */
+.toast{position:fixed;left:50%;bottom:34px;transform:translate(-50%,20px);z-index:90;
+  background:rgba(10,32,25,.96);border:1px solid var(--line);color:#ffeccc;
+  padding:10px 18px;border-radius:999px;font-size:13px;opacity:0;pointer-events:none;transition:.22s}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* ===== 本局分析 / 战绩 ===== */
+.anaWrap{margin-top:14px}
+.anaBox{margin-top:10px;border-top:1px dashed rgba(216,176,98,.3);padding-top:10px;
+  font-size:12.5px;color:#c3d6cc;line-height:1.8}
+.anaBox .anaTitle{font-size:12px;color:var(--gold2);font-weight:800;margin:8px 0 4px}
+.anaBox .anaRow{display:flex;align-items:center;gap:3px;flex-wrap:wrap;margin-bottom:4px}
+.anaBox .anaRow .lb{font-size:10px;color:#93b0a2;width:12px;flex:none}
+.anaBox .anaRow .ht{font-size:10px;color:#cfe3d8;margin-left:4px}
+.anaBox .verdict{margin-top:8px;font-size:13px;font-weight:700}
+.anaBox .verdict.good{color:#8ce6a6}
+.anaBox .verdict.hint{color:#ffd899}
+.anaBox .anaCards{display:flex;gap:3px;flex-wrap:wrap;margin:4px 0 6px}
+.histList{max-height:56vh;overflow:auto;margin-top:6px}
+.histItem{border-bottom:1px solid rgba(255,255,255,.08);padding:7px 0}
+.histHead{display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer}
+.histHead .when{color:#9fb9ac;font-size:11px;width:80px;flex:none}
+.histHead .room{color:#bcd3c7;font-size:11px;flex:1}
+.histHead .dd{font-weight:800;width:52px;text-align:right;flex:none}
+.histBody{padding:6px 0 2px;font-size:11.5px;color:#c3d6cc;line-height:1.7}
+.histBody .hb{display:flex;gap:6px}
+.histBody .hb .nm{width:52px;flex:none;color:#e9f3ee}
+.histBody .hb .rt{flex:1}
+.histEmpty{color:#8fae9f;font-size:12.5px;text-align:center;padding:18px 0}
+.plus{color:#8ce6a6}.minus{color:#ff9b9b}.zero{color:#b9c9c0}
+
+@media (max-width:820px){
+  :root{--card-w:38px;--card-h:54px}
+  .aiRow{grid-template-columns:1fr;gap:8px}
+  .aiPanel{min-height:0}
+  .resGrid{grid-template-columns:repeat(2,1fr)}
+  .brand .sub{display:none}
+  .app{padding:10px 10px 22px}
+  .rowLabel{width:74px}
+  .card .r{font-size:13px}.card .s{font-size:14px}
+  .hand{gap:4px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="bar">
+    <div class="brand"><span class="logo">♠</span><span>十三水</span><span class="sub">武汉打法 · 头3中5尾5</span></div>
+    <div class="stats">
+      <span class="pill">第 <b id="roundNo">0</b> 局</span>
+      <span class="pill">总水 <b id="totalScore">0</b></span>
+      <span class="pill" id="timerPill">不限时</span>
+    </div>
+    <div class="actions">
+      <button class="btn ghost" id="btnHist">战绩</button>
+      <button class="btn ghost" id="btnRules">规则</button>
+      <button class="btn ghost" id="btnSettings">设置</button>
+      <button class="btn" id="btnNew">新一局</button>
+    </div>
+  </header>
+
+  <section class="aiRow" id="aiRow"></section>
+
+  <div class="notice" id="notice" hidden></div>
+
+  <section class="me">
+    <div class="rows" id="myRows"></div>
+    <div class="handWrap">
+      <div class="handHead">
+        <span class="l">我的手牌 <b id="handCount">13</b> 张</span>
+        <span class="hint">点牌选中 → 点上面的牌墩放入；点已摆好的牌可取回</span>
+      </div>
+      <div class="hand" id="hand"></div>
+    </div>
+    <div class="btnRow">
+      <button class="btn ghost" id="btnAuto">自动摆牌</button>
+      <button class="btn ghost" id="btnClear">清空重摆</button>
+      <button class="btn primary" id="btnCompare">比牌</button>
+    </div>
+  </section>
+</div>
+
+<!-- ===== 设置 ===== -->
+<div class="overlay" id="setOverlay" hidden>
+  <div class="modal">
+    <h3>设置</h3>
+    <div class="field">
+      <label for="setLimit">每局摆牌时限（秒，填 0 = 不限时）</label>
+      <input type="number" id="setLimit" min="0" max="900" step="5" value="60">
+      <div class="chips" id="secChips">
+        <button data-sec="30">30 秒</button>
+        <button data-sec="45">45 秒</button>
+        <button data-sec="60">60 秒</button>
+        <button data-sec="90">90 秒</button>
+        <button data-sec="120">120 秒</button>
+        <button data-sec="0">不限时</button>
+      </div>
+      <div class="tipLine">超时后系统自动按"推荐摆法"帮你摆好并直接比牌。设置只保存在本机浏览器里，下次打开还在。</div>
+    </div>
+    <div class="field" style="margin-top:16px">
+      <label>成绩</label>
+      <div class="chips"><button id="resetTotal">把累计「总水」清零</button></div>
+    </div>
+    <div class="modalFoot">
+      <button class="btn ghost" id="setCancel">取消</button>
+      <button class="btn primary" id="setSave">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 规则 ===== -->
+<div class="overlay" id="rulesOverlay" hidden>
+  <div class="modal wide">
+    <h3>规则速查（武汉打法）</h3>
+    <div class="tipLine" style="font-size:13px;line-height:1.95">
+      <p><b>基本</b>：52 张（去大小王），每人 13 张，摆成头道 3 张、中道 5 张、尾道 5 张，必须满足 <b>头道 &lt; 中道 ≤ 尾道</b>；违反就是<b>倒水</b>，每家赔 6 水。</p>
+      <p><b>牌型大小</b>：同花顺 &gt; 铁支 &gt; 葫芦 &gt; 同花 &gt; 顺子 &gt; 三条 &gt; 两对 &gt; 对子 &gt; 乌龙。头道只认 三条 &gt; 对子 &gt; 乌龙。A 最大，A2345 是最小顺子。同牌型同点数算平局，不比花色。</p>
+      <p><b>加注（赢了多收水）</b>：头道三条 3 水；中道葫芦 2 水、铁支 8 水、同花顺 10 水；尾道铁支 4 水、同花顺 5 水。</p>
+      <p><b>特殊牌型（亮牌直接按人头收）</b>：清龙 52 水／一条龙 26 水／六对半 4 水／三顺子 4 水／三同花 3 水。特殊牌型不参与逐墩比牌，也不吃打枪加成。</p>
+      <p><b>结算</b>：逐家对逐家比三墩，每墩赢 1 水（加注牌型按加注值）。同一对家三墩全赢＝<b>打枪</b>，该对家水数 ×2；三墩全赢所有对家＝<b>全垒打</b>，再 ×2（即 ×4）。</p>
+      <p><b>不设庄家</b>：四家互比，纯按墩结算。</p>
+    </div>
+    <div class="modalFoot"><button class="btn primary" id="rulesClose">知道了</button></div>
+  </div>
+</div>
+
+<!-- ===== 结算 ===== -->
+<div class="overlay" id="resOverlay" hidden>
+  <div class="modal wide">
+    <h3>本局结算</h3>
+    <div class="resGrid" id="resGrid"></div>
+    <div class="detail" id="resDetail"></div>
+    <div class="anaWrap">
+      <button class="btn ghost" id="btnAna">AI 分析：这手牌有没有更好的摆法</button>
+      <div id="anaBox" class="anaBox" hidden></div>
+    </div>
+    <div class="modalFoot" style="display:flex;gap:8px">
+      <button class="btn ghost" id="btnHist2">战绩</button>
+      <button class="btn primary" id="btnNext">下一局</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 战绩 ===== -->
+<div class="overlay" id="histOverlay" hidden>
+  <div class="modal">
+    <h3>我的战绩</h3>
+    <p class="tipLine" id="histSum" style="margin:0 0 6px"></p>
+    <div class="histList" id="histList"></div>
+    <div class="modalFoot" style="display:flex;gap:8px">
+      <button class="btn ghost" id="histClear">清空</button>
+      <button class="btn primary" id="histClose">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* =========================================================================
+   规则内核（纯函数，不碰 DOM）
+   后期要做联网版：这一整段可以直接搬到服务端 / 共享给客户端，改动量为零
+   ========================================================================= */
+const SUITS = ['♠','♥','♣','♦'];
+const ROW_NAMES = ['头道','中道','尾道'];
+const ROW_CAP = [3,5,5];
+const TYPE_NAME = {0:'乌龙',1:'对子',2:'两对',3:'三条',4:'顺子',5:'同花',6:'葫芦',7:'铁支',8:'同花顺'};
+
+function rankLabel(r){ return ({11:'J',12:'Q',13:'K',14:'A'})[r] || String(r); }
+function isRed(c){ return c.s === 1 || c.s === 3; }
+function mkHand(type, tie){ return { type: type, tie: tie, name: TYPE_NAME[type] }; }
+
+/* 三张牌：只认 三条 / 对子 / 乌龙 */
+function eval3(cs){
+  const rs = cs.map(c => c.r).sort((a,b) => b - a);
+  if (rs[0] === rs[2]) return mkHand(3, [rs[0]]);
+  if (rs[0] === rs[1]) return mkHand(1, [rs[0], rs[2]]);
+  if (rs[1] === rs[2]) return mkHand(1, [rs[1], rs[0]]);
+  return mkHand(0, rs);
+}
+
+/* 五张牌 */
+function eval5(cs){
+  const cnt = new Uint8Array(15);
+  let suited = true, s0 = cs[0].s;
+  for (let i = 0; i < 5; i++){ cnt[cs[i].r]++; if (cs[i].s !== s0) suited = false; }
+
+  let quad = 0, trip = 0, p1 = 0, p2 = 0, distinct = 0, minR = 0, maxR = 0;
+  const singles = [];
+  for (let r = 14; r >= 2; r--){
+    const n = cnt[r];
+    if (!n) continue;
+    distinct++;
+    if (!maxR) maxR = r;   // 从 14 往下扫，第一个出现的即最大点数
+    minR = r;              // 持续下探到最小点数
+    if (n === 4) quad = r;
+    else if (n === 3) trip = r;
+    else if (n === 2){ if (!p1) p1 = r; else p2 = r; }
+    else if (n === 1) singles.push(r);
+  }
+
+  let straightHigh = 0;
+  if (distinct === 5 && maxR - minR === 4) straightHigh = maxR;
+  else if (distinct === 5 && cnt[14] && cnt[5] && cnt[4] && cnt[3] && cnt[2]) straightHigh = 5;
+
+  const desc = [];
+  for (let r = 14; r >= 2; r--) if (cnt[r]) desc.push(r);
+
+  if (straightHigh && suited) return mkHand(8, [straightHigh]);
+  if (quad) return mkHand(7, [quad, singles[0] || 0]);
+  if (trip && p1) return mkHand(6, [trip, p1]);
+  if (suited) return mkHand(5, desc);
+  if (straightHigh) return mkHand(4, [straightHigh]);
+  if (trip) return mkHand(3, [trip].concat(singles));
+  if (p1 && p2) return mkHand(2, [p1, p2].concat(singles));
+  if (p1) return mkHand(1, [p1].concat(singles));
+  return mkHand(0, desc);
+}
+
+function evalHand(cards){ return cards.length === 3 ? eval3(cards) : eval5(cards); }
+
+/* 比牌：先比牌型，再逐级比点数；返回 >0 / 0 / <0 */
+function cmpHand(a, b){
+  if (a.type !== b.type) return a.type - b.type;
+  const n = Math.max(a.tie.length, b.tie.length);
+  for (let i = 0; i < n; i++){
+    const x = a.tie[i] || 0, y = b.tie[i] || 0;
+    if (x !== y) return x - y;
+  }
+  return 0;
+}
+
+/* 该墩赢了能收多少水（1 = 普通一墩） */
+function bonusOf(hand, row){
+  if (row === 0) return hand.type === 3 ? 3 : 1;
+  if (row === 1) return hand.type === 8 ? 10 : hand.type === 7 ? 8 : hand.type === 6 ? 2 : 1;
+  return hand.type === 8 ? 5 : hand.type === 7 ? 4 : 1;
+}
+
+/* 组合枚举 */
+function kCombos(arr, k){
+  const out = [];
+  const idx = new Array(k);
+  (function rec(start, depth){
+    if (depth === k){ out.push(idx.slice()); return; }
+    for (let i = start; i <= arr.length - (k - depth); i++){
+      idx[depth] = arr[i];
+      rec(i + 1, depth + 1);
+    }
+  })(0, 0);
+  return out;
+}
+
+/* 三顺子 / 三同花 判定：只看点数 / 只看花色，按"点数窗口"算，避免穷举组合拖慢出牌 */
+const W5 = (function(){
+  const w = [];
+  for (let h = 6; h <= 14; h++) w.push([h - 4, h - 3, h - 2, h - 1, h]); // 2-6 ... 10-A
+  w.push([14, 2, 3, 4, 5]);                                             // A2345
+  return w;
+})();
+const W3 = (function(){
+  const w = [];
+  for (let r = 2; r <= 12; r++) w.push([r, r + 1, r + 2]);              // 2-3-4 ... Q-K-A
+  return w;
+})();
+
+function canSplit(cards, mode){
+  if (mode === 'flush'){
+    const cnt = [0,0,0,0];
+    cards.forEach(c => cnt[c.s]++);
+    for (let a = 0; a < 4; a++){
+      if (cnt[a] < 3) continue;
+      for (let b = 0; b < 4; b++){
+        if (cnt[b] < 5) continue;
+        for (let d = 0; d < 4; d++){
+          if (cnt[d] < 5) continue;
+          const need = [0,0,0,0];
+          need[a] += 3; need[b] += 5; need[d] += 5;
+          let ok = true;
+          for (let s = 0; s < 4; s++) if (cnt[s] < need[s]) ok = false;
+          if (ok) return true;
+        }
+      }
+    }
+    return false;
+  }
+  const cnt = new Int8Array(15);
+  cards.forEach(c => cnt[c.r]++);
+  const take = function(w, d){ for (let i = 0; i < w.length; i++) cnt[w[i]] += d; };
+  const has5 = function(w){ for (let i = 0; i < 5; i++) if (cnt[w[i]] < 1) return false; return true; };
+  for (const w1 of W5){
+    if (!has5(w1)) continue;
+    take(w1, -1);
+    for (const w2 of W5){
+      if (!has5(w2)) continue;
+      take(w2, -1);
+      let ok = false;
+      for (const w3 of W3){
+        if (cnt[w3[0]] > 0 && cnt[w3[1]] > 0 && cnt[w3[2]] > 0){ ok = true; break; }
+      }
+      take(w2, 1);
+      if (ok){ take(w1, 1); return true; }
+    }
+    take(w1, 1);
+  }
+  return false;
+}
+
+/* 特殊牌型（本桌只开这 5 种） */
+const SPECIALS = { qinglong:{ name:'清龙', pay:52 }, yitiaolong:{ name:'一条龙', pay:26 },
+                   liuduiban:{ name:'六对半', pay:4 }, sanshunzi:{ name:'三顺子', pay:4 }, santonghua:{ name:'三同花', pay:3 } };
+
+function detectSpecial(cards){
+  const cnt = new Uint8Array(15);
+  let suitAll = [0,0,0,0], distinct = 0;
+  cards.forEach(c => { cnt[c.r]++; suitAll[c.s]++; });
+  for (let r = 2; r <= 14; r++) if (cnt[r]) distinct++;
+
+  if (distinct === 13 && suitAll.some(n => n === 13)) return SPECIALS.qinglong;
+  if (distinct === 13) return SPECIALS.yitiaolong;
+
+  let pairs = 0;
+  for (let r = 2; r <= 14; r++) pairs += Math.floor(cnt[r] / 2);
+  if (pairs >= 6) return SPECIALS.liuduiban;
+
+  if (canSplit(cards, 'straight')) return SPECIALS.sanshunzi;
+  if (canSplit(cards, 'flush')) return SPECIALS.santonghua;
+  return null;
+}
+
+/* 牌力估值 */
+function strength(h){ return h.type + (h.tie[0] || 0) / 15; }
+
+function scoreOf(head, mid, tail){
+  let s = strength(head) * 1.0 + strength(mid) * 1.8 + strength(tail) * 2.6;
+  s += (bonusOf(head, 0) - 1) * 0.5 + (bonusOf(mid, 1) - 1) * 0.55 + (bonusOf(tail, 2) - 1) * 0.5;
+  return s;
+}
+
+/* 从 13 张里求最优（前 limit 种）合法摆法 */
+function bestArrangements(cards, limit){
+  limit = limit || 3;
+  const all = cards.map((_, i) => i);
+  const out = [];
+  const tails = kCombos(all, 5);
+
+  for (let ti = 0; ti < tails.length; ti++){
+    const t = tails[ti];
+    const tailCards = [cards[t[0]], cards[t[1]], cards[t[2]], cards[t[3]], cards[t[4]]];
+    const tail = eval5(tailCards);
+    const rest1 = all.filter(i => t.indexOf(i) < 0);
+    const mids = kCombos(rest1, 5);
+
+    for (let mi = 0; mi < mids.length; mi++){
+      const m = mids[mi];
+      const midCards = [cards[m[0]], cards[m[1]], cards[m[2]], cards[m[3]], cards[m[4]]];
+      const mid = eval5(midCards);
+      if (cmpHand(mid, tail) > 0) continue;
+
+      const hi = rest1.filter(i => m.indexOf(i) < 0);
+      const headCards = [cards[hi[0]], cards[hi[1]], cards[hi[2]]];
+      const head = eval3(headCards);
+      if (cmpHand(head, mid) >= 0) continue;
+
+      const sc = scoreOf(head, mid, tail);
+      if (out.length === limit && sc <= out[out.length - 1].score) continue;
+      out.push({ score: sc, head: headCards, mid: midCards, tail: tailCards,
+                 hands: [head, mid, tail] });
+      out.sort((a, b) => b.score - a.score);
+      if (out.length > limit) out.pop();
+    }
+  }
+  return out;
+}
+
+/* 结算：players = [{id, rows:[hand,hand,hand] | null, douShui:bool, special:{name,pay}|null}] */
+function settleRound(players){
+  const n = players.length;
+  const base = Array.from({ length: n }, () => Array(n).fill(null));
+  const pairs = [];
+
+  for (let i = 0; i < n; i++){
+    for (let j = i + 1; j < n; j++){
+      const A = players[i], B = players[j];
+
+      if (A.special || B.special){
+        let rec;
+        if (A.special && B.special){
+          if (A.special.pay === B.special.pay) rec = { i, j, kind:'special', value:0, tie:true };
+          else {
+            const aWin = A.special.pay > B.special.pay;
+            const w = aWin ? A : B, l = aWin ? B : A;
+            rec = { i, j, kind:'special', value:l.special.pay, winner:w.id, loser:l.id, tie:false };
+          }
+        } else {
+          const has = A.special ? A : B;
+          rec = { i, j, kind:'special', value:has.special.pay, winner:has.id,
+                  loser:(A.special ? B.id : A.id), tie:false };
+        }
+        pairs.push(rec);
+        if (!rec.tie) base[i][j] = rec; // 特殊对特殊带胜负也放进来，后面统一算
+        continue;
+      }
+
+      if (!A.rows || !B.rows) continue;
+
+      const rows = [];
+      let pts = 0, win = 0, lose = 0;
+      for (let r = 0; r < 3; r++){
+        let c;
+        if (A.douShui && B.douShui) c = 0;
+        else if (A.douShui) c = -1;
+        else if (B.douShui) c = 1;
+        else c = cmpHand(A.rows[r], B.rows[r]);
+
+        if (c > 0){ const v = bonusOf(A.rows[r], r); pts += v; win++; rows.push({ r, v, win:true, by:i, bonus:v }); }
+        else if (c < 0){ const v = bonusOf(B.rows[r], r); pts -= v; lose++; rows.push({ r, v, win:true, by:j, bonus:v }); }
+        else rows.push({ r, v:0, by:null, bonus:1 });
+      }
+      base[i][j] = { pts, rows, allWin: win === 3, allLose: lose === 3 };
+      pairs.push({ i, j, kind:'normal' });
+    }
+  }
+
+  /* 全垒打：三墩全赢其余所有正常玩家 */
+  const sweptAll = players.map((p, i) => {
+    if (p.special) return false;
+    for (let j = 0; j < n; j++){
+      if (j === i) continue;
+      const o = players[j];
+      if (o.special) continue;
+      const rec = base[i][j] || base[j][i];
+      if (!rec) return false;
+      if (i < j ? !base[i][j].allWin : !base[j][i].allLose) return false;
+    }
+    return true;
+  });
+
+  const matrix = Array.from({ length: n }, () => Array(n).fill(0));
+  for (let i = 0; i < n; i++){
+    for (let j = i + 1; j < n; j++){
+      const rec = base[i][j];
+      if (!rec) continue;
+      if (rec.kind === 'special'){
+        const sign = rec.winner === players[i].id ? 1 : -1;
+        matrix[i][j] += sign * rec.value;
+        matrix[j][i] -= sign * rec.value;
+        continue;
+      }
+      let mult = 1;
+      if (rec.allWin || rec.allLose){
+        mult *= 2;
+        if ((rec.allWin && sweptAll[i]) || (rec.allLose && sweptAll[j])) mult *= 2;
+      }
+      const v = rec.pts * mult;
+      rec.mult = mult;
+      rec.final = v;
+      matrix[i][j] += v;
+      matrix[j][i] -= v;
+    }
+  }
+
+  const delta = matrix.map(row => row.reduce((a, b) => a + b, 0));
+  return { matrix, delta, pairs, base, sweptAll };
+}
+/* ---- 本局分析：只算"我"这一侧的水数（规则与 settleRound 完全一致） ---- */
+function pairRes(rowsA, dsA, rowsB, dsB){
+  let p = 0, win = 0, lose = 0;
+  for (let r = 0; r < 3; r++){
+    let c;
+    if (dsA && dsB) c = 0;
+    else if (dsA) c = -1;
+    else if (dsB) c = 1;
+    else c = cmpHand(rowsA[r], rowsB[r]);
+    if (c > 0){ p += bonusOf(rowsA[r], r); win++; }
+    else if (c < 0){ p -= bonusOf(rowsB[r], r); lose++; }
+  }
+  return { pts: p, allWin: win === 3, allLose: lose === 3 };
+}
+
+function myDelta(myRows, opponents, myDouShui){
+  const n = opponents.length;
+  let total = 0;
+  const per = [];
+
+  /* 对手彼此之间的战绩固定，先算出来，判断"我被他三墩全赢"时他是否构成全垒打 */
+  const preSweep = new Array(n).fill(true);
+  let hasNormal = false;
+  for (let i = 0; i < n; i++){
+    if (opponents[i].special){ preSweep[i] = false; continue; }
+    for (let j = 0; j < n; j++){
+      if (i === j) continue;
+      const q = opponents[j];
+      if (q.special) continue;
+      if (!pairRes(opponents[i].rows, opponents[i].douShui, q.rows, q.douShui).allWin){
+        preSweep[i] = false;
+        break;
+      }
+    }
+  }
+
+  const mine = [];
+  let sweepMe = !myDouShui;
+  for (let k = 0; k < n; k++){
+    const o = opponents[k];
+    if (o.special){ mine.push(null); sweepMe = false; continue; }
+    hasNormal = true;
+    const r = pairRes(myRows, myDouShui, o.rows, o.douShui);
+    mine.push(r);
+    if (!r.allWin) sweepMe = false;
+  }
+  if (!hasNormal) sweepMe = false;
+
+  for (let k = 0; k < n; k++){
+    const o = opponents[k];
+    if (o.special){
+      total -= o.special.pay;
+      per.push({ kind:'special', v: -o.special.pay });
+      continue;
+    }
+    const r = mine[k];
+    let mult = (r.allWin || r.allLose) ? 2 : 1;
+    if ((r.allWin && sweepMe) || (r.allLose && preSweep[k])) mult *= 2;
+    const v = r.pts * mult;
+    total += v;
+    per.push({ kind:'normal', pts: r.pts, allWin: r.allWin, allLose: r.allLose, mult: mult, v: v });
+  }
+  return { delta: total, per: per, sweepAll: sweepMe };
+}
+
+/* 给定对手，穷举所有合法摆法，找水数最高的那一种 */
+function bestAgainst(cards, opponents, myDouShui, keep){
+  const all = cards.map((_, i) => i);
+  const cache = new Map();
+  const h5 = function(idx){
+    const key = idx[0] + ',' + idx[1] + ',' + idx[2] + ',' + idx[3] + ',' + idx[4];
+    let h = cache.get(key);
+    if (!h){ h = eval5([cards[idx[0]], cards[idx[1]], cards[idx[2]], cards[idx[3]], cards[idx[4]]]); cache.set(key, h); }
+    return h;
+  };
+  const top = [];
+  const limit = keep || 3;
+  let tried = 0, best = null;
+  const tails = kCombos(all, 5);
+
+  for (let ti = 0; ti < tails.length; ti++){
+    const t = tails[ti];
+    const tail = h5(t);
+    const rest = all.filter(i => t.indexOf(i) < 0);
+    const mids = kCombos(rest, 5);
+    for (let mi = 0; mi < mids.length; mi++){
+      const m = mids[mi];
+      const mid = h5(m);
+      if (cmpHand(mid, tail) > 0) continue;
+      const hi = rest.filter(i => m.indexOf(i) < 0);
+      const head = eval3([cards[hi[0]], cards[hi[1]], cards[hi[2]]]);
+      if (cmpHand(head, mid) >= 0) continue;
+      tried++;
+      const d = myDelta([head, mid, tail], opponents, myDouShui).delta;
+      if (!best || d > best.delta){
+        best = { delta: d, headIdx: hi.slice(), midIdx: m.slice(), tailIdx: t.slice(),
+                 head: [cards[hi[0]], cards[hi[1]], cards[hi[2]]],
+                 mid: m.map(i => cards[i]), tail: t.map(i => cards[i]),
+                 hands: [head, mid, tail] };
+      }
+      if (top.length < limit || d > top[top.length - 1].delta){
+        top.push({ delta: d, headIdx: hi.slice(), midIdx: m.slice(), tailIdx: t.slice(), hands: [head, mid, tail] });
+        top.sort((a, b) => b.delta - a.delta);
+        if (top.length > limit) top.pop();
+      }
+    }
+  }
+  return { best: best, top: top, tried: tried };
+}
+/* ===================== 规则内核结束 ===================== */
+
+
+/* =========================================================================
+   界面层
+   ========================================================================= */
+const AI_DEFS = [
+  { id:1, name:'西家' },
+  { id:2, name:'北家' },
+  { id:3, name:'东家' }
+];
+const NAMES = { 0:'你', 1:'西家', 2:'北家', 3:'东家' };
+const LS_KEY = 'sss_wuhan_v1';
+
+const state = {
+  round: 0,
+  totals: [0,0,0,0],
+  hands: {},
+  placed: { 0:[[],[],[]], 1:[[],[],[]], 2:[[],[],[]], 3:[[],[],[]] },
+  selected: new Set(),
+  phase: 'idle',          // idle | playing | settled
+  special: null,          // 我的手牌特殊牌型
+  aiSpecial: {},
+  aiArranged: {},
+  declaredSpecial: {},
+  result: null,
+  settings: { limitSec: 60 },
+  deadline: 0,
+  timeLeft: 0,
+  showDouShuiBar: false
+};
+
+/* ---------- 工具 ---------- */
+function $(id){ return document.getElementById(id); }
+function toast(msg){
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('on');
+  clearTimeout(toast._h);
+  toast._h = setTimeout(() => t.classList.remove('on'), 1800);
+}
+function makeDeck(){
+  const d = [];
+  for (let s = 0; s < 4; s++) for (let r = 2; r <= 14; r++) d.push({ r, s, id: r * 4 + s });
+  return d;
+}
+function shuffle(a){
+  for (let i = a.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function cardHTML(c, extra){
+  return '<div class="card ' + (isRed(c) ? 'red ' : '') + (extra || '') + '">' +
+    '<span class="r">' + rankLabel(c.r) + '</span><span class="s">' + SUITS[c.s] + '</span></div>';
+}
+function miniHTML(c){
+  return '<div class="card mini ' + (isRed(c) ? 'red' : '') + '"><span class="r">' +
+    rankLabel(c.r) + '</span><span class="s">' + SUITS[c.s] + '</span></div>';
+}
+function backHTML(){
+  return '<div class="card back mini"></div>';
+}
+function loadSettings(){
+  try{
+    const raw = localStorage.getItem(LS_KEY);
+    if (raw){
+      const o = JSON.parse(raw);
+      if (typeof o.limitSec === 'number') state.settings.limitSec = o.limitSec;
+      if (Array.isArray(o.totals) && o.totals.length === 4) state.totals = o.totals;
+      if (typeof o.round === 'number') state.round = o.round;
+    }
+  }catch(e){}
+}
+function saveSettings(){
+  try{
+    localStorage.setItem(LS_KEY, JSON.stringify({
+      limitSec: state.settings.limitSec, totals: state.totals, round: state.round
+    }));
+  }catch(e){}
+}
+
+/* ---------- 渲染：AI ---------- */
+function renderAI(){
+  const settled = state.phase === 'settled';
+  $('aiRow').innerHTML = AI_DEFS.map(def => {
+    const id = def.id;
+    const sp = state.aiSpecial[id];
+    const arranged = state.aiArranged[id];
+    let tag = '<span class="tag">摆牌中</span>';
+    if (state.phase === 'settled'){
+      if (sp) tag = '<span class="tag sp">' + sp.name + '</span>';
+      else if (state.result && state.result.douShui && state.result.douShui[id]) tag = '<span class="tag bad">倒水</span>';
+      else tag = '<span class="tag">已摆好</span>';
+    }
+
+    let rowsHTML = '';
+    for (let r = 0; r < 3; r++){
+      let cardsHTML = '';
+      if (settled && arranged && !sp){
+        cardsHTML = arranged[r].map(miniHTML).join('');
+      } else if (settled && sp){
+        cardsHTML = (state.hands[id] || []).map(miniHTML).join('');
+      } else {
+        cardsHTML = Array(ROW_CAP[r]).fill(backHTML()).join('');
+      }
+      let ht = '';
+      if (settled && arranged && !sp){
+        const h = r === 0 ? eval3(arranged[r]) : eval5(arranged[r]);
+        const b = bonusOf(h, r);
+        ht = '<span class="ht">' + h.name + (b > 1 ? ' <em style="color:#ffe0a3">+' + b + '</em>' : '') + '</span>';
+      }
+      rowsHTML += '<div class="li"><span class="lb">' + (r === 0 ? '头' : r === 1 ? '中' : '尾') +
+        '</span><div class="cs">' + cardsHTML + '</div>' + ht + '</div>';
+    }
+    const d = state.result ? state.result.delta[id] : null;
+    const dCls = d === null ? '' : d > 0 ? 'plus' : d < 0 ? 'minus' : 'zero';
+    const dTxt = d === null ? '—' : (d > 0 ? '+' : '') + d + ' 水';
+    return '<div class="aiPanel">' +
+      '<div class="aiHead"><span class="name">' + def.name + '</span>' + tag + '</div>' +
+      '<div class="aiRows">' + rowsHTML + '</div>' +
+      '<div class="aiScore ' + dCls + '">本局 <b>' + dTxt + '</b></div>' +
+      '</div>';
+  }).join('');
+}
+
+/* ---------- 渲染：我的三道 ---------- */
+function renderMyRows(){
+  const hasSel = state.selected.size > 0;
+  let html = '';
+  for (let r = 0; r < 3; r++){
+    const cards = state.placed[0][r];
+    const full = cards.length === ROW_CAP[r];
+    html += '<div class="rowBox' + (full ? ' full' : '') + (hasSel ? ' active' : '') + '" data-slot="' + r + '">' +
+      '<div class="rowLabel"><span class="t">' + ROW_NAMES[r] + '</span>' +
+      '<span class="c">' + cards.length + ' / ' + ROW_CAP[r] + ' 张</span></div>' +
+      '<div class="slot">' +
+      (cards.length ? cards.map(c => '<div class="card ' + (isRed(c) ? 'red' : '') +
+          (state.selected.has(c.id) ? ' sel' : '') + '" data-out="' + c.id + '">' +
+          '<span class="r">' + rankLabel(c.r) + '</span><span class="s">' + SUITS[c.s] + '</span></div>').join('')
+        : '<span class="ph">点这里放 ' + ROW_CAP[r] + ' 张</span>') +
+      '</div>' + typeInfo(r, cards) + '</div>';
+  }
+  $('myRows').innerHTML = html;
+}
+
+function typeInfo(row, cards){
+  if (cards.length !== ROW_CAP[row]) return '';
+  const h = row === 0 ? eval3(cards) : eval5(cards);
+  const b = bonusOf(h, row);
+  return '<span class="htype">' + h.name + (b > 1 ? ' <em>+' + b + ' 水</em>' : '') + '</span>';
+}
+
+/* ---------- 渲染：手牌 ---------- */
+function renderHand(){
+  const hand = state.hands[0] || [];
+  $('handCount').textContent = hand.length;
+  $('hand').innerHTML = hand.map(c =>
+    '<div class="card ' + (isRed(c) ? 'red ' : '') + (state.selected.has(c.id) ? 'sel' : '') +
+    '" data-hand="' + c.id + '">' +
+    '<span class="r">' + rankLabel(c.r) + '</span><span class="s">' + SUITS[c.s] + '</span></div>'
+  ).join('');
+}
+
+/* ---------- 渲染：顶栏 / 提示 ---------- */
+function renderMeta(){
+  $('roundNo').textContent = state.round;
+  $('totalScore').textContent = (state.totals[0] > 0 ? '+' : '') + state.totals[0];
+  $('totalScore').style.color = state.totals[0] > 0 ? '#8ce6a6' : state.totals[0] < 0 ? '#ff9b9b' : '#f3dcaa';
+  updateTimerUI();
+}
+
+function renderNotice(){
+  const n = $('notice');
+  if (state.phase !== 'playing'){ n.hidden = true; return; }
+  n.hidden = false;
+
+  if (state.special){
+    n.className = 'notice good';
+    n.innerHTML = '<span>你手牌是【' + state.special.name + '】，亮牌可直接向每家收 <b>' +
+      state.special.pay + ' 水</b>（' + (state.special.pay * 3) + ' 水总计）。</span>' +
+      '<button class="btn primary" id="btnDeclare">亮牌结算</button>' +
+      '<span style="font-size:12px;opacity:.75">也可以继续手动摆牌按普通牌型打</span>';
+    const b = $('btnDeclare');
+    if (b) b.onclick = () => { state.declaredSpecial[0] = state.special; doSettle(); };
+    return;
+  }
+
+  const p = state.placed[0];
+  const total = p[0].length + p[1].length + p[2].length;
+
+  if (total === 13){
+    const head = eval3(p[0]), mid = eval5(p[1]), tail = eval5(p[2]);
+    const bad = !(cmpHand(head, mid) < 0 && cmpHand(mid, tail) <= 0);
+    if (bad){
+      n.className = 'notice bad';
+      n.innerHTML = '<span>牌力顺序反了（要 头道 &lt; 中道 ≤ 尾道），这样算<b>倒水</b>，每家赔 6 水。</span>' +
+        '<button class="btn" id="btnFix">自动摆牌</button>' +
+        '<button class="btn ghost" id="btnForce">就这样倒水比牌</button>';
+      $('btnFix').onclick = () => { autoArrange(); };
+      $('btnForce').onclick = () => { doSettle(true); };
+      return;
+    }
+    n.className = 'notice good';
+    n.innerHTML = '<span>13 张已摆好：头道 ' + head.name + ' · 中道 ' + mid.name + ' · 尾道 ' + tail.name +
+      '，顺序正确，点右下角<b>比牌</b>开牌。</span>';
+    return;
+  }
+
+  n.className = 'notice info';
+  n.innerHTML = '<span>把 13 张牌摆成 头3 / 中5 / 尾5，且牌力 头道 &lt; 中道 ≤ 尾道。已摆 <b>' + total + ' / 13</b> 张。</span>';
+}
+
+function renderAll(){
+  renderAI();
+  renderMyRows();
+  renderHand();
+  renderMeta();
+  renderNotice();
+}
+
+/* ---------- 计时 ---------- */
+let timerHandle = null;
+function updateTimerUI(){
+  const pill = $('timerPill');
+  if (state.settings.limitSec <= 0){ pill.textContent = '不限时'; pill.classList.remove('warn'); return; }
+  if (state.phase !== 'playing'){ pill.textContent = '本局结束'; pill.classList.remove('warn'); return; }
+  const left = state.timeLeft;
+  pill.textContent = '剩余 ' + left + ' 秒';
+  pill.classList.toggle('warn', left <= 10);
+}
+function startTimer(from){
+  stopTimer();
+  state.showDouShuiBar = false;
+  if (state.settings.limitSec <= 0){ state.timeLeft = 0; updateTimerUI(); return; }
+  const left = (typeof from === 'number' && from > 0) ? from : state.settings.limitSec;
+  state.timeLeft = left;
+  state.deadline = Date.now() + left * 1000;
+  updateTimerUI();
+  timerHandle = setInterval(() => {
+    const l = Math.max(0, Math.ceil((state.deadline - Date.now()) / 1000));
+    state.timeLeft = l;
+    updateTimerUI();
+    if (l <= 0){
+      stopTimer();
+      toast('时间到，自动摆牌并比牌');
+      autoArrange();
+      doSettle(true);
+    }
+  }, 250);
+}
+function stopTimer(){ if (timerHandle){ clearInterval(timerHandle); timerHandle = null; } }
+/* 打开规则/设置时暂停读秒，关掉后接着走 */
+function pauseTimer(){
+  if (timerHandle){
+    state.timeLeft = Math.max(0, Math.ceil((state.deadline - Date.now()) / 1000));
+    stopTimer();
+  }
+}
+
+/* ---------- 发牌 ---------- */
+function newRound(){
+  stopTimer();
+  state.round++;
+  const deck = shuffle(makeDeck());
+  for (let p = 0; p < 4; p++) state.hands[p] = deck.slice(p * 13, p * 13 + 13);
+  for (let p = 0; p < 4; p++) state.placed[p] = [[],[],[]];
+  state.selected = new Set();
+  state.phase = 'playing';
+  state.special = detectSpecial(state.hands[0]);
+  state.aiSpecial = {};
+  state.aiArranged = {};
+  state.declaredSpecial = {};
+  state.result = null;
+  state.showDouShuiBar = false;
+  $('anaBox').hidden = true;
+  $('anaBox').innerHTML = '';
+  state.hands[0].sort((a,b) => b.r - a.r || a.s - b.s);
+  for (let p = 1; p < 4; p++) state.hands[p].slice().sort((a,b) => b.r - a.r);
+  saveSettings();
+  renderAll();
+  startTimer();
+}
+
+/* ---------- 交互 ---------- */
+function toggleSelect(id){
+  if (state.phase !== 'playing') return;
+  if (state.selected.has(id)) state.selected.delete(id);
+  else state.selected.add(id);
+  renderMyRows();
+  renderHand();
+}
+
+function placeSelected(row){
+  if (state.phase !== 'playing') return;
+  const sel = Array.from(state.selected);
+  if (!sel.length){ toast('先点手牌选中要放的牌'); return; }
+  const cur = state.placed[0][row];
+  if (cur.length + sel.length > ROW_CAP[row]){
+    toast(ROW_NAMES[row] + '只能放 ' + ROW_CAP[row] + ' 张，你现在已放 ' + cur.length + ' 张');
+    return;
+  }
+  const moving = [];
+  state.hands[0] = state.hands[0].filter(c => {
+    if (state.selected.has(c.id)){ moving.push(c); return false; }
+    return true;
+  });
+  cur.push(...moving);
+  state.selected = new Set();
+  state.showDouShuiBar = false;
+  renderAll();
+}
+
+function takeBack(id){
+  if (state.phase !== 'playing') return;
+  for (let r = 0; r < 3; r++){
+    const arr = state.placed[0][r];
+    const i = arr.findIndex(c => c.id === id);
+    if (i >= 0){
+      const [c] = arr.splice(i, 1);
+      state.hands[0].push(c);
+      state.hands[0].sort((a,b) => b.r - a.r || a.s - b.s);
+      state.showDouShuiBar = false;
+      renderAll();
+      return;
+    }
+  }
+}
+
+function autoArrange(){
+  if (!state.hands[0].length && state.placed[0][0].length === 13) return;
+  const all = state.hands[0].slice();
+  for (let r = 0; r < 3; r++) all.push(...state.placed[0][r]);
+  if (all.length !== 13){ toast('牌数异常'); return; }
+  const best = bestArrangements(all, 1)[0];
+  if (!best){ toast('这手牌摆不出合法牌型'); return; }
+  state.placed[0] = [best.head.slice(), best.mid.slice(), best.tail.slice()];
+  const used = new Set();
+  state.placed[0].forEach(arr => arr.forEach(c => used.add(c.id)));
+  state.hands[0] = all.filter(c => !used.has(c.id));
+  state.selected = new Set();
+  state.showDouShuiBar = false;
+  renderAll();
+}
+
+function clearAll(){
+  if (state.phase !== 'playing') return;
+  for (let r = 0; r < 3; r++){ state.hands[0].push(...state.placed[0][r]); state.placed[0][r] = []; }
+  state.hands[0].sort((a,b) => b.r - a.r || a.s - b.s);
+  state.selected = new Set();
+  state.showDouShuiBar = false;
+  renderAll();
+}
+
+/* ---------- 比牌 ---------- */
+function onCompare(){
+  if (state.phase !== 'playing') return;
+  const p = state.placed[0];
+  const total = p[0].length + p[1].length + p[2].length;
+  if (total < 13){ toast('还有 ' + (13 - total) + ' 张牌没摆'); return; }
+  const head = eval3(p[0]), mid = eval5(p[1]), tail = eval5(p[2]);
+  if (!(cmpHand(head, mid) < 0 && cmpHand(mid, tail) <= 0)){
+    state.showDouShuiBar = true;
+    renderNotice();
+    $('notice').scrollIntoView({ behavior:'smooth', block:'center' });
+    return;
+  }
+  doSettle();
+}
+
+function doSettle(forceDouShui){
+  if (state.phase !== 'playing') return;
+  stopTimer();
+
+  const players = [];
+  const douShui = {};
+
+  for (let id = 0; id < 4; id++){
+    const declared = id === 0 ? state.declaredSpecial[0] : state.aiSpecial[id];
+    if (declared){
+      players.push({ id, name: NAMES[id], special: declared, rows: null, douShui: false });
+      state.declaredSpecial[id] = declared;
+      continue;
+    }
+    if (id === 0){
+      const p = state.placed[0];
+      const head = eval3(p[0]), mid = eval5(p[1]), tail = eval5(p[2]);
+      const bad = !(cmpHand(head, mid) < 0 && cmpHand(mid, tail) <= 0);
+      douShui[0] = bad;
+      players.push({ id, name: NAMES[id], special: null, douShui: bad,
+                     rows: [head, mid, tail], cards: p });
+      state.aiArranged[0] = [p[0].slice(), p[1].slice(), p[2].slice()];
+    } else {
+      // AI：有特殊牌型直接亮，否则求最优
+      const sp = detectSpecial(state.hands[id]);
+      if (sp){
+        state.aiSpecial[id] = sp;
+        state.declaredSpecial[id] = sp;
+        players.push({ id, name: NAMES[id], special: sp, rows: null, douShui: false });
+        continue;
+      }
+      const list = bestArrangements(state.hands[id].slice(), 3);
+      const pick = list.length ? list[Math.min(list.length - 1, Math.floor(Math.random() * Math.min(3, list.length)))] : null;
+      if (!pick){ continue; }
+      state.aiArranged[id] = [pick.head.slice(), pick.mid.slice(), pick.tail.slice()];
+      players.push({ id, name: NAMES[id], special: null, douShui: false,
+                     rows: pick.hands.slice(), cards: pick.head.concat(pick.mid, pick.tail) });
+    }
+  }
+
+  const res = settleRound(players);
+  res.douShui = douShui;
+  res.players = players;
+
+  for (let i = 0; i < 4; i++) state.totals[i] += res.delta[i];
+  state.result = res;
+  state.phase = 'settled';
+  recordHistory(res);
+  state.showDouShuiBar = false;
+
+  saveSettings();
+  renderAll();
+  renderResult(res);
+  $('resOverlay').hidden = false;
+}
+
+/* ---------- 结算面板 ---------- */
+function renderResult(res){
+  const grid = $('resGrid');
+  grid.innerHTML = res.players.map((p, i) => {
+    const d = res.delta[i];
+    const cls = d > 0 ? 'plus' : d < 0 ? 'minus' : 'zero';
+    let body = '';
+    if (p.special){
+      body = '<div class="spNote">特殊牌型 · ' + p.special.name + '（每家 ' + p.special.pay + ' 水）</div>' +
+        '<div class="miniCards">' + (state.hands[i] || []).map(miniHTML).join('') + '</div>';
+    } else if (p.rows){
+      body = p.rows.map((h, r) => {
+        const cards = (state.aiArranged[i] ? state.aiArranged[i][r] : []);
+        const b = bonusOf(h, r);
+        return '<div class="resRow"><span class="lb">' + (r === 0 ? '头' : r === 1 ? '中' : '尾') + '</span>' +
+          '<div class="miniCards">' + cards.map(miniHTML).join('') + '</div>' +
+          '<span class="ht">' + h.name + (b > 1 ? ' +' + b : '') + '</span></div>';
+      }).join('');
+      if (res.douShui && res.douShui[i]) body = '<div class="spNote bad">倒水（牌力顺序错误）</div>' + body;
+    }
+    return '<div class="resCol"><div class="resName">' + NAMES[i] + '</div>' +
+      '<div class="resDelta ' + cls + '">' + (d > 0 ? '+' : '') + d + ' 水</div>' + body + '</div>';
+  }).join('');
+
+  /* 明细 */
+  const lines = [];
+  res.pairs.forEach(pair => {
+    const i = pair.i, j = pair.j;
+    if (pair.kind === 'special'){
+      if (pair.tie){ lines.push({ sp:true, html:'<b>' + NAMES[i] + '</b> 与 <b>' + NAMES[j] + '</b> 同为特殊牌型，平局不计' }); return; }
+      lines.push({ sp:true, html:'<b>' + NAMES[pair.winner] + '</b> 亮牌【' +
+        (res.players.find(p => p.id === pair.winner).special.name) + '】，从 ' + NAMES[pair.loser] +
+        ' 收 <b>' + pair.value + ' 水</b>' });
+      return;
+    }
+    const rec = res.base[i][j];
+    if (!rec || !rec.rows) return;
+    let txt = rec.rows.map(rw => {
+      if (rw.by === null) return ROW_NAMES[rw.r] + ' 平';
+      const who = rw.by === i ? NAMES[i] : NAMES[j];
+      return ROW_NAMES[rw.r] + ' ' + who + ' +' + rw.v + (rw.v > 1 ? '(加注)' : '');
+    }).join(' · ');
+    const tag = rec.allWin ? (res.sweptAll[i] ? '全垒打 ×4' : '打枪 ×2')
+              : rec.allLose ? (res.sweptAll[j] ? '全垒打 ×4' : '打枪 ×2') : '';
+    const finalV = rec.final || 0;
+    txt += '　' + (tag ? '<b style="color:#ffe0a3">' + tag + '</b>　' : '') +
+      '→ ' + (finalV > 0 ? '<b>+' + finalV + '</b>' : finalV < 0 ? '<b style="color:#ff9b9b">' + finalV + '</b>' : '0') + ' 水';
+    lines.push({ html: txt, rk: NAMES[i] + ' ↔ ' + NAMES[j] });
+  });
+
+  $('resDetail').innerHTML = lines.map(l =>
+    '<div class="ln' + (l.sp ? ' sp' : '') + '">' +
+    (l.rk ? '<span class="rk">' + l.rk + '</span>' : '') + '<span>' + l.html + '</span></div>'
+  ).join('');
+}
+
+/* ---------- 战绩 ---------- */
+const HIST_KEY = 'sss_wuhan_hist_v1';
+function loadHist(){
+  try{ const a = JSON.parse(localStorage.getItem(HIST_KEY) || '[]'); return Array.isArray(a) ? a : []; }
+  catch(e){ return []; }
+}
+function saveHist(a){
+  try{ localStorage.setItem(HIST_KEY, JSON.stringify(a.slice(0, 60))); }catch(e){}
+}
+function pad2(n){ return (n < 10 ? '0' : '') + n; }
+function fmtTime(t){
+  const d = new Date(t);
+  return pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+}
+function dcls(v){ return v > 0 ? 'plus' : v < 0 ? 'minus' : 'zero'; }
+function sgn(v){ return (v > 0 ? '+' : '') + v; }
+function recordHistory(res){
+  const rec = {
+    t: Date.now(), round: state.round,
+    delta: res.delta[0], total: state.totals[0],
+    seats: res.players.map(p => ({
+      name: p.name, seat: p.id,
+      special: p.special ? p.special.name : null,
+      douShui: !!(res.douShui && res.douShui[p.id]),
+      types: p.rows ? p.rows.map(h => h.name) : null,
+      delta: res.delta[p.id]
+    }))
+  };
+  const h = loadHist();
+  h.unshift(rec);
+  saveHist(h);
+}
+function renderHist(){
+  const h = loadHist();
+  let sum = 0;
+  h.forEach(r => { sum += r.delta; });
+  $('histSum').innerHTML = h.length
+    ? ('最近 ' + h.length + ' 局，累计 <b class="' + dcls(sum) + '">' + sgn(sum) + '</b> 水（点一条看那局四家的牌型）')
+    : '还没有记录。打完一局就会自动存下来。';
+  if (!h.length){ $('histList').innerHTML = '<div class="histEmpty">空空的</div>'; return; }
+  $('histList').innerHTML = h.map((r, i) => {
+    const body = r.seats.map(s =>
+      '<div class="hb"><span class="nm"' + (s.seat === 0 ? ' style="color:#ffe0a3"' : '') + '>' + s.name +
+      '</span><span class="rt">' + (s.special || (s.douShui ? '倒水' : (s.types ? s.types.join(' / ') : '—'))) +
+      '</span><span class="' + dcls(s.delta) + '" style="width:42px;text-align:right">' + sgn(s.delta) + '</span></div>'
+    ).join('');
+    return '<div class="histItem"><div class="histHead" data-hist="' + i + '">' +
+      '<span class="when">' + fmtTime(r.t) + '</span>' +
+      '<span class="room">第 ' + r.round + ' 局</span>' +
+      '<span class="dd ' + dcls(r.delta) + '">' + sgn(r.delta) + '</span></div>' +
+      '<div class="histBody" data-body="' + i + '" hidden>' + body +
+      '<div style="margin-top:4px;color:#8fae9f">这局结束时累计 ' + sgn(r.total) + ' 水</div></div></div>';
+  }).join('');
+}
+
+/* ---------- 本局分析 ---------- */
+function runAnalyze(){
+  const res = state.result;
+  if (!res) return;
+  const box = $('anaBox');
+  box.hidden = false;
+  box.innerHTML = '<div class="tipLine">正在穷举所有摆法，稍等一下…</div>';
+
+  setTimeout(() => {
+    const t0 = Date.now();
+    const mine = res.players.find(p => p.id === 0);
+    if (!mine){ box.innerHTML = '<div class="tipLine">这局的牌不完整，分析不了。</div>'; return; }
+    /* 手牌没亮特殊牌型时已经把牌放进了三道，这时整手牌要从 placed 里拼回来 */
+    const cards = mine.special
+      ? (state.hands[0] || []).slice()
+      : [].concat(mine.cards[0], mine.cards[1], mine.cards[2]);
+    if (cards.length !== 13){ box.innerHTML = '<div class="tipLine">这局的牌不完整，分析不了。</div>'; return; }
+
+    const opps = res.players.filter(p => p.id !== 0).map(p => ({
+      rows: p.rows, douShui: !!(res.douShui && res.douShui[p.id]), special: p.special || null
+    }));
+    const actualDelta = res.delta[0];
+    const out = [];
+
+    out.push('<div class="anaTitle">你这一手的 13 张</div><div class="anaCards">' +
+      cards.slice().sort((a, b) => b.r - a.r || a.s - b.s).map(miniHTML).join('') + '</div>');
+
+    out.push('<div class="anaTitle">你这局的摆法</div>');
+    if (mine.special){
+      out.push('<div>亮牌【' + mine.special.name + '】，每家收 ' + mine.special.pay +
+        ' 水，共 <b class="' + dcls(actualDelta) + '">' + sgn(actualDelta) + '</b> 水</div>');
+    } else if (mine.rows){
+      const cardsArr = [state.aiArranged[0] ? state.aiArranged[0][0] : [],
+                        state.aiArranged[0] ? state.aiArranged[0][1] : [],
+                        state.aiArranged[0] ? state.aiArranged[0][2] : []];
+      ['头','中','尾'].forEach((lb, r) => {
+        out.push('<div class="anaRow"><span class="lb">' + lb + '</span>' +
+          (cardsArr[r] || []).map(miniHTML).join('') +
+          '<span class="ht">' + mine.rows[r].name + '</span></div>');
+      });
+      out.push('<div>' + (mine.douShui ? '<span class="minus">倒水（顺序反了）</span>，' : '') +
+        '本局 <b class="' + dcls(actualDelta) + '">' + sgn(actualDelta) + '</b> 水</div>');
+    }
+
+    const r = bestAgainst(cards, opps, false, 3);
+    const best = r.best;
+    if (!best){
+      out.push('<div class="tipLine">这手牌摆不出合法牌型。</div>');
+    } else {
+      const h = best.hands;
+      out.push('<div class="anaTitle">拿同样三个对手回算，最好的摆法是</div>');
+      out.push('<div class="anaRow"><span class="lb">头</span>' + best.head.map(miniHTML).join('') +
+        '<span class="ht">' + h[0].name + '</span></div>');
+      out.push('<div class="anaRow"><span class="lb">中</span>' + best.mid.map(miniHTML).join('') +
+        '<span class="ht">' + h[1].name + '</span></div>');
+      out.push('<div class="anaRow"><span class="lb">尾</span>' + best.tail.map(miniHTML).join('') +
+        '<span class="ht">' + h[2].name + '</span></div>');
+      out.push('<div>这样摆本局 <b class="' + dcls(best.delta) + '">' + sgn(best.delta) + '</b> 水' +
+        (myDelta(h, opps, false).sweepAll ? '（三墩全赢，能吃打枪 ×2、全垒打 ×4）' : '') + '</div>');
+
+      const diff = best.delta - actualDelta;
+      const spGain = mine.special ? mine.special.pay * opps.length : 0;
+      if (mine.special){
+        out.push('<div class="verdict ' + (spGain >= best.delta ? 'good' : 'hint') + '">你选择亮牌：' + spGain + ' 水' +
+          (spGain >= best.delta ? '，比正常摆（' + sgn(best.delta) + '）更划算，选对了。'
+            : '，其实正常摆能收 ' + sgn(best.delta) + ' 水，这把亮牌亏了 ' + (best.delta - spGain) + ' 水。') + '</div>');
+      } else if (diff > 0){
+        out.push('<div class="verdict hint">有更好的摆法：' +
+          (actualDelta < 0 && best.delta <= 0 ? '能少输 ' + diff + ' 水' : '能多收 ' + diff + ' 水') + '</div>');
+      } else {
+        out.push('<div class="verdict good">你这把就是最优摆法，没得挑。</div>');
+      }
+
+      if (detectSpecial(cards) && !mine.special){
+        const sp = detectSpecial(cards);
+        out.push('<div class="verdict hint">另外：你手上有【' + sp.name + '】，亮牌直接收 ' +
+          (sp.pay * opps.length) + ' 水（每家 ' + sp.pay + '），下次记得亮。</div>');
+      }
+
+      out.push('<div class="tipLine" style="margin-top:8px">说明：这是拿本局另外三家的实际牌型回算的"换个摆法能收多少"，共试了 ' +
+        r.tried + ' 种合法摆法，用时 ' + (Date.now() - t0) + 'ms。它不预测以后会遇到什么牌。</div>');
+    }
+    box.innerHTML = out.join('');
+  }, 30);
+}
+
+/* ---------- 设置 ---------- */
+function openSettings(){
+  $('setLimit').value = state.settings.limitSec;
+  document.querySelectorAll('#secChips button').forEach(b => {
+    b.classList.toggle('on', Number(b.dataset.sec) === state.settings.limitSec);
+  });
+  $('setOverlay').hidden = false;
+}
+function closeSettings(){ $('setOverlay').hidden = true; }
+function saveSettingsFromUI(){
+  let v = parseInt($('setLimit').value, 10);
+  if (isNaN(v) || v < 0) v = 0;
+  if (v > 900) v = 900;
+  state.settings.limitSec = v;
+  saveSettings();
+  closeSettings();
+  toast(v === 0 ? '已设为不限时' : '摆牌时限：' + v + ' 秒');
+  if (state.phase === 'playing') startTimer();
+  else updateTimerUI();
+}
+
+/* ---------- 事件绑定 ---------- */
+document.addEventListener('click', e => {
+  const handCard = e.target.closest('[data-hand]');
+  if (handCard){ toggleSelect(Number(handCard.dataset.hand)); return; }
+
+  const outCard = e.target.closest('[data-out]');
+  if (outCard){ takeBack(Number(outCard.dataset.out)); return; }
+
+  const slot = e.target.closest('[data-slot]');
+  if (slot){ placeSelected(Number(slot.dataset.slot)); return; }
+});
+
+$('btnAuto').onclick = () => { if (state.phase !== 'playing'){ toast('本局已结束'); return; } autoArrange(); };
+$('btnClear').onclick = clearAll;
+$('btnCompare').onclick = onCompare;
+$('btnNew').onclick = () => { $('resOverlay').hidden = true; newRound(); };
+$('btnNext').onclick = () => { $('resOverlay').hidden = true; newRound(); };
+$('btnAna').onclick = runAnalyze;
+$('btnHist').onclick = () => { renderHist(); $('histOverlay').hidden = false; };
+$('btnHist2').onclick = () => { renderHist(); $('histOverlay').hidden = false; };
+$('histClose').onclick = () => { $('histOverlay').hidden = true; };
+$('histClear').onclick = () => {
+  if (!window.confirm('清空所有战绩记录？')) return;
+  saveHist([]);
+  renderHist();
+};
+$('histOverlay').addEventListener('click', e => {
+  if (e.target === $('histOverlay')){ $('histOverlay').hidden = true; return; }
+  const head = e.target.closest('[data-hist]');
+  if (head){
+    const body = document.querySelector('[data-body="' + head.dataset.hist + '"]');
+    if (body) body.hidden = !body.hidden;
+  }
+});
+
+function closeModals(){
+  $('setOverlay').hidden = true;
+  $('rulesOverlay').hidden = true;
+  if (state.phase === 'playing') startTimer(Math.max(1, state.timeLeft || state.settings.limitSec));
+}
+$('btnRules').onclick = () => { pauseTimer(); $('rulesOverlay').hidden = false; };
+$('rulesClose').onclick = closeModals;
+$('btnSettings').onclick = () => { openSettings(); pauseTimer(); };
+$('setCancel').onclick = closeModals;
+$('setSave').onclick = saveSettingsFromUI;
+const rtBtn = $('resetTotal');
+if (rtBtn) rtBtn.onclick = () => { state.totals = [0,0,0,0]; saveSettings(); renderMeta(); toast('累计总水已清零'); };
+document.querySelectorAll('#secChips button').forEach(b => {
+  b.onclick = () => {
+    $('setLimit').value = b.dataset.sec;
+    document.querySelectorAll('#secChips button').forEach(x => x.classList.remove('on'));
+    b.classList.add('on');
+  };
+});
+[$('setOverlay'), $('rulesOverlay')].forEach(ov => {
+  ov.addEventListener('click', e => { if (e.target === ov) closeModals(); });
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape'){ closeModals(); }
+});
+
+/* ---------- 启动 ---------- */
+loadSettings();
+newRound();
+</script>
+</body>
+</html>

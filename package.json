@@ -1,0 +1,16 @@
+{
+  "name": "shisanshui",
+  "version": "1.1.0",
+  "private": true,
+  "description": "十三水（武汉打法）：单机版 offline/index.html + 联机版 Node/WebSocket，手机浏览器即可建房开局",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "ws": "^8.23.2"
+  }
+}
