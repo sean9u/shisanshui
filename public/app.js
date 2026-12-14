@@ -18,7 +18,7 @@
     room: null, me: null,
     allCards: [], placed: [[], [], []], selected: [],
     dirty: false, submitted: false, roundKey: null,
-    result: null, offset: 0, tickTimer: null
+    result: null, offset: 0, tickTimer: null, resClosedKey: null
   };
 
   /* ---------------- 连接 ---------------- */
@@ -119,6 +119,9 @@
       S.lastPlayedKey = key;
       if (S.roundKey !== key) {
         S.roundKey = key;
+        S.resClosedKey = null;
+        $('#anaOverlay').hidden = true;
+        $('#btnResOpen').hidden = true;
         var p0 = m.placed || { head: [], mid: [], tail: [] };
         S.placed = [p0.head.slice(), p0.mid.slice(), p0.tail.slice()];
         S.allCards = (m.hand || []).concat(p0.head, p0.mid, p0.tail);
@@ -141,11 +144,24 @@
       showScreen('room');
       renderRoom();
       $('#resOverlay').hidden = true;
+      $('#btnResOpen').hidden = true;
+      $('#anaOverlay').hidden = true;
     } else {
       showScreen('table');
       renderTable();
-      if (S.result) { renderResult(S.result); $('#resOverlay').hidden = false; recordHistory(m); }
-      else { $('#resOverlay').hidden = true; $('#anaBox').hidden = true; }
+      var rk = S.room.id + '#' + S.room.round;
+      if (S.result) {
+        renderResult(S.result);
+        recordHistory(m);
+        var closed = S.resClosedKey === rk;
+        $('#resOverlay').hidden = closed;
+        $('#btnResOpen').hidden = !closed;
+        if (closed) $('#anaOverlay').hidden = true;
+      } else {
+        $('#resOverlay').hidden = true;
+        $('#btnResOpen').hidden = true;
+        $('#anaOverlay').hidden = true;
+      }
     }
     startTick();
   }
@@ -626,17 +642,19 @@
   }
   function runAnalyze() {
     var res = S.result;
-    if (!res || !res.seats || !S.me) return;
+    if (!res || !res.seats || !S.me) { toast('这局还没结束，没有可分析的牌'); return; }
     var me = S.me.seat;
     var box = $('#anaBox');
-    box.hidden = false;
+    box.scrollTop = 0;
     box.innerHTML = '<div class="tip">正在穷举所有摆法，稍等一下…</div>';
+    $('#anaOverlay').hidden = false;
 
     setTimeout(function () {
       var t0 = Date.now();
-      var mine = res.seats[me];
-      var cards = handOfSeat(mine);
-      if (cards.length !== 13) { box.innerHTML = '<div class="tip">这局的牌不完整，分析不了。</div>'; return; }
+      try {
+        var mine = res.seats[me];
+        var cards = handOfSeat(mine);
+        if (cards.length !== 13) { box.innerHTML = '<div class="tip">这局的牌不完整，分析不了。</div>'; return; }
 
       var opps = [];
       res.seats.forEach(function (s, i) {
@@ -710,6 +728,9 @@
       out.push('<div class="tip" style="margin-top:8px">说明：这是拿本局另外三家的实际牌型回算的"如果换个摆法能收多少"，共试了 ' +
         r.tried + ' 种合法摆法，用时 ' + (Date.now() - t0) + 'ms。它不预测以后遇到什么牌。</div>');
       box.innerHTML = out.join('');
+      } catch (err) {
+        box.innerHTML = '<div class="tip">分析出错了：' + esc(String((err && err.message) || err)) + '</div>';
+      }
     }, 30);
   }
 
@@ -773,6 +794,21 @@
   $('#btnRules').onclick = function () { $('#rulesOverlay').hidden = false; };
   $('#rulesClose').onclick = function () { $('#rulesOverlay').hidden = true; };
   $('#btnAna').onclick = runAnalyze;
+  $('#btnAnaClose').onclick = function () { $('#anaOverlay').hidden = true; };
+  $('#anaOverlay').addEventListener('click', function (e) {
+    if (e.target === $('#anaOverlay')) $('#anaOverlay').hidden = true;
+  });
+  $('#btnResClose').onclick = function () {
+    S.resClosedKey = S.room ? (S.room.id + '#' + S.room.round) : null;
+    $('#resOverlay').hidden = true;
+    $('#anaOverlay').hidden = true;
+    $('#btnResOpen').hidden = false;
+  };
+  $('#btnResOpen').onclick = function () {
+    S.resClosedKey = null;
+    $('#resOverlay').hidden = false;
+    $('#btnResOpen').hidden = true;
+  };
   $('#btnHist').onclick = function () { renderHist(); $('#histOverlay').hidden = false; refreshCloud(); };
   $('#btnHist2').onclick = function () { renderHist(); $('#histOverlay').hidden = false; refreshCloud(); };
   $('#btnExit2').onclick = function () { $('#btnExit').click(); };
