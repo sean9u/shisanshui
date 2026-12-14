@@ -794,7 +794,10 @@
   $('#btnNext').onclick = function () { send({ t: 'next' }); };
   $('#btnRules').onclick = function () { $('#rulesOverlay').hidden = false; };
   $('#rulesClose').onclick = function () { $('#rulesOverlay').hidden = true; };
-  $('#btnAna').onclick = runAnalyze;
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('#btnAna') : null;
+    if (b) { runAnalyze(); }
+  });
   $('#btnAnaClose').onclick = function () { $('#anaOverlay').hidden = true; };
   $('#anaOverlay').addEventListener('click', function (e) {
     if (e.target === $('#anaOverlay')) $('#anaOverlay').hidden = true;
