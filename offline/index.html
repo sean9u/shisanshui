@@ -1443,7 +1443,10 @@ $('btnClear').onclick = clearAll;
 $('btnCompare').onclick = onCompare;
 $('btnNew').onclick = () => { $('resOverlay').hidden = true; newRound(); };
 $('btnNext').onclick = () => { $('resOverlay').hidden = true; newRound(); };
-$('btnAna').onclick = runAnalyze;
+document.addEventListener('click', e => {
+  const b = e.target && e.target.closest ? e.target.closest('#btnAna') : null;
+  if (b){ runAnalyze(); }
+});
 $('btnAnaClose').onclick = () => { $('anaOverlay').hidden = true; };
 $('anaOverlay').addEventListener('click', e => { if (e.target === $('anaOverlay')) $('anaOverlay').hidden = true; });
 $('btnResClose').onclick = () => {
