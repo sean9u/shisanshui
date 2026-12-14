@@ -188,6 +188,17 @@ button{font-family:inherit}
 .histBody .hb{display:flex;gap:6px}
 .histBody .hb .nm{width:52px;flex:none;color:#e9f3ee}
 .histBody .hb .rt{flex:1}
+.histBody .hseat{background:rgba(0,0,0,.2);border:1px solid rgba(255,255,255,.06);
+  border-radius:10px;padding:6px 8px;margin-bottom:6px}
+.histBody .hseatHead{display:flex;align-items:center;gap:8px;font-size:11.5px;margin-bottom:2px}
+.histBody .hseatHead .nm{font-weight:700;color:#e9f3ee;max-width:110px;flex:none;
+  overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.histBody .hseatHead .htype{flex:1;font-size:10.5px;color:#9fb9ac;
+  overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.histBody .hseatHead .plus,.histBody .hseatHead .minus,.histBody .hseatHead .zero{
+  font-weight:800;font-size:12px;flex:none;min-width:34px;text-align:right}
+.histBody .hrow{display:flex;align-items:center;gap:2px;flex-wrap:wrap;margin-top:3px}
+.histBody .hrow .lb{font-size:9px;color:#93b0a2;width:14px;flex:none}
 .histEmpty{color:#8fae9f;font-size:12.5px;text-align:center;padding:18px 0}
 .plus{color:#8ce6a6}.minus{color:#ff9b9b}.zero{color:#b9c9c0}
 
@@ -294,7 +305,7 @@ button{font-family:inherit}
     <div class="resGrid" id="resGrid"></div>
     <div class="detail" id="resDetail"></div>
     <div class="anaWrap">
-      <button class="btn ghost" id="btnAna">AI 分析：这手牌有没有更好的摆法</button>
+      <button class="btn ghost" id="btnAna">AI 分析最优牌型</button>
       <div id="anaBox" class="anaBox" hidden></div>
     </div>
     <div class="modalFoot" style="display:flex;gap:8px">
@@ -1243,6 +1254,8 @@ function recordHistory(res){
       special: p.special ? p.special.name : null,
       douShui: !!(res.douShui && res.douShui[p.id]),
       types: p.rows ? p.rows.map(h => h.name) : null,
+      cards: state.aiArranged[p.id] ? state.aiArranged[p.id].map(r => (r || []).slice()) : null,
+      all: p.special ? (state.hands[p.id] || []).slice() : null,
       delta: res.delta[p.id]
     }))
   };
@@ -1259,11 +1272,21 @@ function renderHist(){
     : '还没有记录。打完一局就会自动存下来。';
   if (!h.length){ $('histList').innerHTML = '<div class="histEmpty">空空的</div>'; return; }
   $('histList').innerHTML = h.map((r, i) => {
-    const body = r.seats.map(s =>
-      '<div class="hb"><span class="nm"' + (s.seat === 0 ? ' style="color:#ffe0a3"' : '') + '>' + s.name +
-      '</span><span class="rt">' + (s.special || (s.douShui ? '倒水' : (s.types ? s.types.join(' / ') : '—'))) +
-      '</span><span class="' + dcls(s.delta) + '" style="width:42px;text-align:right">' + sgn(s.delta) + '</span></div>'
-    ).join('');
+    const seatCardRow = (label, ids) => (ids && ids.length)
+      ? '<div class="hrow"><span class="lb">' + label + '</span>' + ids.map(miniHTML).join('') + '</div>'
+      : '';
+    const seatBlock = s => {
+      let cards = '';
+      if (s.all && s.all.length) cards = seatCardRow('牌', s.all);
+      else if (s.cards && s.cards.length) cards = s.cards.map((ids, k) => seatCardRow(['头', '中', '尾'][k] || '', ids)).join('');
+      const typeTxt = s.special || (s.douShui ? '倒水' : (s.types ? s.types.join(' / ') : '—'));
+      return '<div class="hseat"><div class="hseatHead">' +
+        '<span class="nm"' + (s.seat === 0 ? ' style="color:#ffe0a3"' : '') + '>' + s.name + '</span>' +
+        '<span class="htype">' + typeTxt + '</span>' +
+        '<span class="' + dcls(s.delta) + '">' + sgn(s.delta) + '</span>' +
+        '</div>' + cards + '</div>';
+    };
+    const body = r.seats.map(seatBlock).join('');
     return '<div class="histItem"><div class="histHead" data-hist="' + i + '">' +
       '<span class="when">' + fmtTime(r.t) + '</span>' +
       '<span class="room">第 ' + r.round + ' 局</span>' +
