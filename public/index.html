@@ -213,7 +213,7 @@ select option{background:#0b3529}
 
 /* ===== 电脑横屏布局（手机不放宽，仍是竖屏单列） ===== */
 @media (min-width:900px){
-  :root{--cw:52px;--ch:72px}
+  :root{--cw:46px;--ch:64px}
   body{background:radial-gradient(1200px 700px at 50% -10%, #17604a 0%, #0b3529 48%, #05150f 100%) fixed}
   .app{max-width:1120px;padding:16px 22px 34px}
   #home,#room{max-width:760px;margin:0 auto}
@@ -237,7 +237,7 @@ select option{background:#0b3529}
   #table > .rows{grid-area:rows;margin-bottom:0}
   #table > .handHead{grid-area:handhead;margin:2px 0 0}
   #table > .hand{grid-area:hand;margin:0;padding:14px 12px;border-radius:14px;
-    background:rgba(0,0,0,.2);border:1px solid var(--line);
+    background:rgba(0,0,0,.2);border:1px solid var(--line);gap:3px;
     min-height:calc(var(--ch) + 26px);align-content:flex-start}
   #table > .btnRow{grid-area:btns;margin-top:2px}
   #table > .ops{grid-area:ops;grid-template-columns:1fr;margin-bottom:0;
