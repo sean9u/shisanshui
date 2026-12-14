@@ -307,6 +307,12 @@ select option{background:#0b3529}
 <div class="overlay" id="histOverlay" hidden>
   <div class="modal">
     <h3>我的战绩</h3>
+    <div style="display:flex;gap:8px;margin:0 0 6px">
+      <input id="syncCode" maxlength="24" placeholder="同步码：4-24 位，自己定一个"
+        style="flex:1;min-width:0;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);border-radius:8px;padding:8px 10px;color:#eaf3ec;font-size:13px">
+      <button class="btn ghost" id="syncSave" style="flex:0 0 auto;padding:8px 14px">同步</button>
+    </div>
+    <p class="tip" id="syncTip" style="margin:0 0 8px"></p>
     <p class="tip" id="histSum" style="margin:0 0 10px"></p>
     <div class="detail histList" id="histList"></div>
     <div class="modalFoot" style="display:flex;gap:8px">
