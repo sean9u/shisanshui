@@ -1319,6 +1319,7 @@ function runAnalyze(){
   const res = state.result;
   if (!res){ toast('本局还没开始，没有可分析的牌'); return; }
   const box = $('anaBox');
+  box.hidden = false;
   box.innerHTML = '<div class="tipLine">正在穷举所有摆法，稍等一下…</div>';
   $('anaOverlay').hidden = false;
 
