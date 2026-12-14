@@ -178,6 +178,19 @@ select option{background:#0b3529}
 .histBody .hb{display:flex;gap:6px}
 .histBody .hb .nm{width:64px;flex:none;color:#e9f3ee;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .histBody .hb .rt{flex:1}
+.histBody .hseat{background:rgba(0,0,0,.2);border:1px solid rgba(255,255,255,.06);
+  border-radius:10px;padding:6px 8px;margin-bottom:6px}
+.histBody .hseatHead{display:flex;align-items:center;gap:8px;font-size:11.5px;margin-bottom:2px}
+.histBody .hseatHead .nm{font-weight:700;color:#e9f3ee;max-width:96px;flex:none;
+  overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.histBody .hseatHead .htype{flex:1;font-size:10.5px;color:#9fb9ac;
+  overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.histBody .hseatHead .plus,.histBody .hseatHead .minus,.histBody .hseatHead .zero{
+  font-weight:800;font-size:12px;flex:none;min-width:34px;text-align:right}
+.histBody .hrow{display:flex;align-items:center;gap:2px;flex-wrap:wrap;margin-top:3px}
+.histBody .hrow .lb{font-size:9px;color:#93b0a2;width:12px;flex:none}
+.histBody .card.mini{width:21px;height:29px}
+.histBody .card.mini .r,.histBody .card.mini .s{font-size:9.5px}
 .histEmpty{color:#8fae9f;font-size:12.5px;text-align:center;padding:18px 0}
 
 /* 提示 */
@@ -196,6 +209,47 @@ select option{background:#0b3529}
 
 @media (min-width:600px){
   :root{--cw:44px;--ch:62px}
+}
+
+/* ===== 电脑横屏布局（手机不放宽，仍是竖屏单列） ===== */
+@media (min-width:900px){
+  :root{--cw:52px;--ch:72px}
+  body{background:radial-gradient(1200px 700px at 50% -10%, #17604a 0%, #0b3529 48%, #05150f 100%) fixed}
+  .app{max-width:1120px;padding:16px 22px 34px}
+  #home,#room{max-width:760px;margin:0 auto}
+
+  /* 牌桌：左边打牌，右边看对手 */
+  #table{
+    display:grid;
+    grid-template-columns:minmax(0,1fr) 320px;
+    grid-template-areas:
+      "top      top"
+      "notice   notice"
+      "rows     ops"
+      "handhead ops"
+      "hand     ops"
+      "btns     ops";
+    gap:10px 20px;
+    align-items:start;
+  }
+  #table > .tblTop{grid-area:top;margin-bottom:0}
+  #table > #notice{grid-area:notice}
+  #table > .rows{grid-area:rows;margin-bottom:0}
+  #table > .handHead{grid-area:handhead;margin:2px 0 0}
+  #table > .hand{grid-area:hand;margin:0;padding:14px 12px;border-radius:14px;
+    background:rgba(0,0,0,.2);border:1px solid var(--line);
+    min-height:calc(var(--ch) + 26px);align-content:flex-start}
+  #table > .btnRow{grid-area:btns;margin-top:2px}
+  #table > .ops{grid-area:ops;grid-template-columns:1fr;margin-bottom:0;
+    max-height:calc(100vh - 140px);overflow:auto}
+  #table > .ops .op{min-height:0}
+
+  /* 弹层放宽，结算四家一行 */
+  .modal{max-width:780px}
+  #histOverlay .modal{max-width:880px}
+  .resGrid{grid-template-columns:repeat(4,1fr)}
+  .detail{max-height:240px}
+  .histList{max-height:62vh}
 }
 </style>
 </head>
@@ -289,7 +343,7 @@ select option{background:#0b3529}
     <div class="resGrid" id="resGrid"></div>
     <div class="detail" id="resDetail"></div>
     <div class="anaWrap">
-      <button class="btn ghost" id="btnAna">AI 分析：这手牌有没有更好的摆法</button>
+      <button class="btn ghost" id="btnAna">AI 分析最优牌型</button>
       <div id="anaBox" class="anaBox" hidden></div>
     </div>
     <div class="modalFoot">
