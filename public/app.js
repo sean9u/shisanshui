@@ -577,6 +577,14 @@
   }
   function dcls(v) { return v > 0 ? 'plus' : v < 0 ? 'minus' : 'zero'; }
   function sign(v) { return (v > 0 ? '+' : '') + v; }
+  function seatCardsHTML(s) {
+    var row = function (label, ids) {
+      if (!ids || !ids.length) return '';
+      return '<div class="hrow"><span class="lb">' + label + '</span>' + ids.map(miniHTML).join('') + '</div>';
+    };
+    if (s.special) return row('牌', s.all);
+    return row('头', s.head) + row('中', s.mid) + row('尾', s.tail);
+  }
   function renderHist() {
     var h = loadHist();
     var sum = 0;
@@ -588,9 +596,12 @@
     $('#histList').innerHTML = h.map(function (r, i) {
       var body = r.seats.map(function (s) {
         var mine = s.seat === r.seat;
-        return '<div class="hb"><span class="nm"' + (mine ? ' style="color:#ffe0a3"' : '') + '>' +
-          esc(s.name) + (s.bot ? '·AI' : '') + '</span><span class="rt">' + seatRowText(s) +
-          '</span><span class="' + dcls(s.delta) + '" style="width:44px;text-align:right">' + sign(s.delta) + '</span></div>';
+        return '<div class="hseat"><div class="hseatHead">' +
+          '<span class="nm"' + (mine ? ' style="color:#ffe0a3"' : '') + '>' +
+          esc(s.name) + (s.bot ? '·AI' : '') + '</span>' +
+          '<span class="htype">' + seatRowText(s) + '</span>' +
+          '<span class="' + dcls(s.delta) + '">' + sign(s.delta) + '</span>' +
+          '</div>' + seatCardsHTML(s) + '</div>';
       }).join('');
       return '<div class="histItem"><div class="histHead" data-hist="' + i + '">' +
         '<span class="when">' + fmtTime(r.t) + '</span>' +
