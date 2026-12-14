@@ -1,0 +1,26 @@
+name: keepalive
+
+# Render 免费实例 15 分钟没人访问就休眠，这里定时敲一下 /health 让它保持活着
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping /health
+        run: |
+          for i in 1 2 3; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 https://shisanshui-6l4m.onrender.com/health || true)
+            echo "第 $i 次：HTTP $code"
+            if [ "$code" = "200" ]; then exit 0; fi
+            sleep 20
+          done
+          echo "三次都没起来（免费实例冷启动可能超过 60 秒），等下一轮"
+          exit 0
