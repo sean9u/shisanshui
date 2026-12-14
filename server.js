@@ -420,6 +420,181 @@ function leaveRoom(room, seat){
   else broadcast(room);
 }
 
+/* =====================================================================
+   云端战绩：把用户数据写进 GitHub 仓库的 data 分支（每个同步码一个文件）
+   - 免费、不另开账号；Render 免费实例文件系统是临时的，只能这么存
+   - 没配 GH_DATA_TOKEN 时自动降级为"只存本机"
+   ===================================================================== */
+const GH_TOKEN = process.env.GH_DATA_TOKEN || '';
+const GH_REPO = process.env.GH_DATA_REPO || 'sean9u/shisanshui';
+const GH_BRANCH = process.env.GH_DATA_BRANCH || 'data';
+const GH_API = 'https://api.github.com';
+const CLOUD_ON = !!GH_TOKEN;
+const MAX_REC = 100;
+
+const cloudCache = new Map();
+const cloudQueue = new Map();
+let branchReady = false;
+
+const validCode = c => /^[A-Za-z0-9_-]{4,24}$/.test(String(c || ''));
+const recPath = code => '/repos/' + GH_REPO + '/contents/hist/' + code + '.json';
+
+async function gh(pathname, opts){
+  const o = opts || {};
+  const headers = {
+    'Authorization': 'Bearer ' + GH_TOKEN,
+    'Accept': 'application/vnd.github+json',
+    'User-Agent': 'shisanshui-sync',
+    'X-GitHub-Api-Version': '2022-11-28'
+  };
+  if (o.body) headers['Content-Type'] = 'application/json';
+  const r = await fetch(GH_API + pathname, {
+    method: o.method || 'GET',
+    headers: headers,
+    body: o.body ? JSON.stringify(o.body) : undefined
+  });
+  if (r.status === 404) return { status: 404 };
+  if (!r.ok){
+    const txt = await r.text().catch(() => '');
+    throw new Error('github ' + r.status + ' ' + txt.slice(0, 140));
+  }
+  return { status: r.status, data: await r.json() };
+}
+
+async function ensureBranch(){
+  if (branchReady) return;
+  const b = await gh('/repos/' + GH_REPO + '/git/ref/heads/' + GH_BRANCH);
+  if (b.status === 200){ branchReady = true; return; }
+  const m = await gh('/repos/' + GH_REPO + '/git/ref/heads/main');
+  if (m.status !== 200) throw new Error('拿不到 main 分支');
+  await gh('/repos/' + GH_REPO + '/git/refs', {
+    method: 'POST',
+    body: { ref: 'refs/heads/' + GH_BRANCH, sha: m.data.object.sha }
+  });
+  branchReady = true;
+}
+
+async function readCloud(code){
+  const hit = cloudCache.get(code);
+  if (hit && Date.now() - hit.at < 20000) return hit.records;
+  await ensureBranch();
+  const r = await gh(recPath(code) + '?ref=' + encodeURIComponent(GH_BRANCH));
+  let records = [];
+  if (r.status === 200){
+    try { records = JSON.parse(Buffer.from(r.data.content, 'base64').toString('utf8')); } catch (e) { records = []; }
+    if (!Array.isArray(records)) records = [];
+  }
+  cloudCache.set(code, { records: records, at: Date.now() });
+  return records;
+}
+
+async function writeCloud(code, records){
+  const r = await gh(recPath(code) + '?ref=' + encodeURIComponent(GH_BRANCH));
+  const body = {
+    message: '战绩同步 ' + code + '（' + records.length + ' 局）',
+    content: Buffer.from(JSON.stringify(records)).toString('base64'),
+    branch: GH_BRANCH
+  };
+  if (r.status === 200) body.sha = r.data.sha;
+  const w = await gh(recPath(code), { method: 'PUT', body: body });
+  if (w.status !== 200 && w.status !== 201) throw new Error('写入失败');
+  cloudCache.set(code, { records: records, at: Date.now() });
+}
+
+function appendCloud(code, rec){
+  const prev = cloudQueue.get(code) || Promise.resolve();
+  const next = prev.catch(() => {}).then(async () => {
+    await ensureBranch();
+    const list = cloudCache.get(code) && Date.now() - cloudCache.get(code).at < 20000
+      ? cloudCache.get(code).records.slice()
+      : (await readCloud(code)).slice();
+    if (list.some(x => x && x.id === rec.id)) return list.length;
+    list.unshift(rec);
+    const cut = list.slice(0, MAX_REC);
+    await writeCloud(code, cut);
+    return cut.length;
+  });
+  cloudQueue.set(code, next);
+  return next;
+}
+
+async function clearCloud(code){
+  await ensureBranch();
+  const r = await gh(recPath(code) + '?ref=' + encodeURIComponent(GH_BRANCH));
+  if (r.status === 200){
+    await gh(recPath(code), {
+      method: 'DELETE',
+      body: { message: '清空战绩 ' + code, sha: r.data.sha, branch: GH_BRANCH }
+    });
+  }
+  cloudCache.delete(code);
+}
+
+function jsonOut(res, status, obj){
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'Access-Control-Allow-Origin': '*'
+  });
+  res.end(JSON.stringify(obj));
+}
+function readJsonBody(req){
+  return new Promise(resolve => {
+    let b = '';
+    let over = false;
+    req.on('data', c => {
+      b += c;
+      if (b.length > 400000){ over = true; req.destroy(); }
+    });
+    req.on('end', () => {
+      if (over) return resolve({});
+      try { resolve(JSON.parse(b || '{}')); } catch (e) { resolve({}); }
+    });
+    req.on('error', () => resolve({}));
+  });
+}
+
+async function handleHist(req, res){
+  if (req.method === 'OPTIONS'){
+    res.writeHead(204, {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type'
+    });
+    return res.end();
+  }
+  if (!CLOUD_ON) return jsonOut(res, 503, { ok: false, error: 'sync_off', msg: '云端同步未开启' });
+
+  const u = new URL(req.url, 'http://localhost');
+  try {
+    if (req.method === 'GET'){
+      const code = String(u.searchParams.get('code') || '');
+      if (!validCode(code)) return jsonOut(res, 400, { ok: false, error: 'bad_code', msg: '同步码要 4-24 位字母数字' });
+      const records = await readCloud(code);
+      return jsonOut(res, 200, { ok: true, count: records.length, records: records });
+    }
+    if (req.method === 'POST'){
+      const body = await readJsonBody(req);
+      const code = String(body.code || '');
+      if (!validCode(code)) return jsonOut(res, 400, { ok: false, error: 'bad_code', msg: '同步码要 4-24 位字母数字' });
+
+      if (body.action === 'clear'){
+        await clearCloud(code);
+        return jsonOut(res, 200, { ok: true, count: 0 });
+      }
+      const rec = body.record;
+      if (!rec || typeof rec !== 'object' || !rec.id) return jsonOut(res, 400, { ok: false, error: 'bad_record', msg: '记录格式不对' });
+      if (JSON.stringify(rec).length > 60000) return jsonOut(res, 413, { ok: false, error: 'too_big', msg: '这局数据太大' });
+      const n = await appendCloud(code, rec);
+      return jsonOut(res, 200, { ok: true, count: n });
+    }
+    return jsonOut(res, 405, { ok: false, error: 'method' });
+  } catch (e){
+    console.error('[hist]', e.message || e);
+    return jsonOut(res, 500, { ok: false, error: 'cloud_fail', msg: '云端暂时写不进去' });
+  }
+}
+
 /* ---------------- HTTP 静态服务 ---------------- */
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -444,6 +619,7 @@ function serveFile(res, file, type){
 const server = http.createServer((req, res) => {
   const url = (req.url || '/').split('?')[0];
   if (url === '/health'){ res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('ok'); }
+  if (url === '/api/hist'){ handleHist(req, res); return; }
   if (url === '/' || url === '/index.html') return serveFile(res, path.join(PUBLIC_DIR, 'index.html'));
   if (url === '/engine.js') return serveFile(res, path.join(__dirname, 'engine.js'));
   if (url === '/app.js') return serveFile(res, path.join(PUBLIC_DIR, 'app.js'));
@@ -526,5 +702,6 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log(' 本机：   http://localhost:' + PORT);
   list.forEach(ip => console.log(' 局域网： http://' + ip + ':' + PORT + '   ← 同一个 WiFi 的朋友用这个'));
   console.log(' 公网：   用 cloudflared 隧道，见 README');
+  console.log(' 云端战绩：' + (CLOUD_ON ? '已开启（' + GH_REPO + ' @ ' + GH_BRANCH + '）' : '未开启（缺 GH_DATA_TOKEN，战绩只存本机）'));
   console.log('=====================================');
 });
