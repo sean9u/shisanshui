@@ -645,6 +645,7 @@
     if (!res || !res.seats || !S.me) { toast('这局还没结束，没有可分析的牌'); return; }
     var me = S.me.seat;
     var box = $('#anaBox');
+    box.hidden = false;
     box.scrollTop = 0;
     box.innerHTML = '<div class="tip">正在穷举所有摆法，稍等一下…</div>';
     $('#anaOverlay').hidden = false;
