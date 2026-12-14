@@ -166,6 +166,10 @@ button{font-family:inherit}
   padding:10px 18px;border-radius:999px;font-size:13px;opacity:0;pointer-events:none;transition:.22s}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 
+.fab{position:fixed;right:16px;bottom:18px;z-index:58;border-radius:999px;padding:10px 18px;
+  box-shadow:0 10px 26px rgba(0,0,0,.5);font-size:13px}
+#anaOverlay .anaBox{border-top:0;margin-top:0;padding-top:0}
+
 /* ===== 本局分析 / 战绩 ===== */
 .anaWrap{margin-top:14px}
 .anaBox{margin-top:10px;border-top:1px dashed rgba(216,176,98,.3);padding-top:10px;
@@ -298,6 +302,15 @@ button{font-family:inherit}
   </div>
 </div>
 
+<!-- ===== AI 分析 ===== -->
+<div class="overlay" id="anaOverlay" hidden>
+  <div class="modal">
+    <h3>AI 分析最优牌型</h3>
+    <div class="anaBox" id="anaBox"></div>
+    <div class="modalFoot"><button class="btn primary" id="btnAnaClose">关闭</button></div>
+  </div>
+</div>
+
 <!-- ===== 结算 ===== -->
 <div class="overlay" id="resOverlay" hidden>
   <div class="modal wide">
@@ -306,9 +319,9 @@ button{font-family:inherit}
     <div class="detail" id="resDetail"></div>
     <div class="anaWrap">
       <button class="btn ghost" id="btnAna">AI 分析最优牌型</button>
-      <div id="anaBox" class="anaBox" hidden></div>
     </div>
     <div class="modalFoot" style="display:flex;gap:8px">
+      <button class="btn ghost" id="btnResClose">关闭</button>
       <button class="btn ghost" id="btnHist2">战绩</button>
       <button class="btn primary" id="btnNext">下一局</button>
     </div>
@@ -329,6 +342,7 @@ button{font-family:inherit}
 </div>
 
 <div class="toast" id="toast"></div>
+<button class="btn primary fab" id="btnResOpen" hidden>本局结算</button>
 
 <script>
 /* =========================================================================
@@ -1022,8 +1036,10 @@ function newRound(){
   state.declaredSpecial = {};
   state.result = null;
   state.showDouShuiBar = false;
-  $('anaBox').hidden = true;
   $('anaBox').innerHTML = '';
+  $('anaOverlay').hidden = true;
+  $('resOverlay').hidden = true;
+  $('btnResOpen').hidden = true;
   state.hands[0].sort((a,b) => b.r - a.r || a.s - b.s);
   for (let p = 1; p < 4; p++) state.hands[p].slice().sort((a,b) => b.r - a.r);
   saveSettings();
@@ -1171,6 +1187,7 @@ function doSettle(forceDouShui){
   renderAll();
   renderResult(res);
   $('resOverlay').hidden = false;
+  $('btnResOpen').hidden = true;
 }
 
 /* ---------- 结算面板 ---------- */
@@ -1299,12 +1316,13 @@ function renderHist(){
 /* ---------- 本局分析 ---------- */
 function runAnalyze(){
   const res = state.result;
-  if (!res) return;
+  if (!res){ toast('本局还没开始，没有可分析的牌'); return; }
   const box = $('anaBox');
-  box.hidden = false;
   box.innerHTML = '<div class="tipLine">正在穷举所有摆法，稍等一下…</div>';
+  $('anaOverlay').hidden = false;
 
   setTimeout(() => {
+   try {
     const t0 = Date.now();
     const mine = res.players.find(p => p.id === 0);
     if (!mine){ box.innerHTML = '<div class="tipLine">这局的牌不完整，分析不了。</div>'; return; }
@@ -1379,6 +1397,9 @@ function runAnalyze(){
         r.tried + ' 种合法摆法，用时 ' + (Date.now() - t0) + 'ms。它不预测以后会遇到什么牌。</div>');
     }
     box.innerHTML = out.join('');
+   } catch (err){
+    box.innerHTML = '<div class="tipLine">分析出错了：' + String((err && err.message) || err) + '</div>';
+   }
   }, 30);
 }
 
@@ -1421,6 +1442,14 @@ $('btnCompare').onclick = onCompare;
 $('btnNew').onclick = () => { $('resOverlay').hidden = true; newRound(); };
 $('btnNext').onclick = () => { $('resOverlay').hidden = true; newRound(); };
 $('btnAna').onclick = runAnalyze;
+$('btnAnaClose').onclick = () => { $('anaOverlay').hidden = true; };
+$('anaOverlay').addEventListener('click', e => { if (e.target === $('anaOverlay')) $('anaOverlay').hidden = true; });
+$('btnResClose').onclick = () => {
+  $('resOverlay').hidden = true;
+  $('anaOverlay').hidden = true;
+  $('btnResOpen').hidden = false;
+};
+$('btnResOpen').onclick = () => { $('resOverlay').hidden = false; $('btnResOpen').hidden = true; };
 $('btnHist').onclick = () => { renderHist(); $('histOverlay').hidden = false; };
 $('btnHist2').onclick = () => { renderHist(); $('histOverlay').hidden = false; };
 $('histClose').onclick = () => { $('histOverlay').hidden = true; };
@@ -1441,6 +1470,7 @@ $('histOverlay').addEventListener('click', e => {
 function closeModals(){
   $('setOverlay').hidden = true;
   $('rulesOverlay').hidden = true;
+  $('anaOverlay').hidden = true;
   if (state.phase === 'playing') startTimer(Math.max(1, state.timeLeft || state.settings.limitSec));
 }
 $('btnRules').onclick = () => { pauseTimer(); $('rulesOverlay').hidden = false; };
