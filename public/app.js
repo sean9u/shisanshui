@@ -480,12 +480,61 @@
 
   /* ---------------- 战绩 ---------------- */
   var HIST_KEY = 'sss13_hist';
+  var SYNC_KEY = 'sss13_sync';
   function loadHist() {
     try { var a = JSON.parse(localStorage.getItem(HIST_KEY) || '[]'); return Array.isArray(a) ? a : []; }
     catch (e) { return []; }
   }
   function saveHist(a) {
     try { localStorage.setItem(HIST_KEY, JSON.stringify(a.slice(0, 60))); } catch (e) {}
+  }
+  function loadSync() {
+    try { return localStorage.getItem(SYNC_KEY) || ''; } catch (e) { return ''; }
+  }
+  function saveSync(v) {
+    try { localStorage.setItem(SYNC_KEY, v); } catch (e) {}
+  }
+  function setSyncTip(txt) {
+    var el = $('#syncTip');
+    if (el) el.textContent = txt || '';
+  }
+  function newRecId() {
+    return 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+  function pushCloud(rec) {
+    var code = loadSync();
+    if (!code) return;
+    fetch('/api/hist', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: code, record: rec })
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      if (j && j.ok) setSyncTip('云端已同步，共 ' + j.count + ' 局');
+      else setSyncTip('这局只存在本机：' + ((j && (j.msg || j.error)) || '云端没接收'));
+    }).catch(function () { setSyncTip('这局只存在本机（网络问题）'); });
+  }
+  function refreshCloud() {
+    var code = loadSync();
+    if (!code) { setSyncTip('没填同步码：战绩只存这台设备'); return; }
+    setSyncTip('正在从云端拉取…');
+    fetch('/api/hist?code=' + encodeURIComponent(code))
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j || !j.ok) { setSyncTip('云端不可用：' + ((j && (j.msg || j.error)) || '未知原因')); return; }
+        var cloud = j.records || [];
+        var map = {};
+        loadHist().concat(cloud).forEach(function (r) {
+          if (!r) return;
+          map[r.id || ((r.room || '') + '#' + r.round + '#' + r.t)] = r;
+        });
+        var merged = Object.keys(map).map(function (k) { return map[k]; })
+          .sort(function (a, b) { return (b.t || 0) - (a.t || 0); })
+          .slice(0, 60);
+        saveHist(merged);
+        renderHist();
+        setSyncTip('云端 ' + cloud.length + ' 局 · 本机合并后 ' + merged.length + ' 局');
+      })
+      .catch(function () { setSyncTip('云端不可用（网络问题）'); });
   }
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   function fmtTime(t) {
@@ -500,6 +549,7 @@
     S.histKey = key;
     var res = m.result, me = m.me.seat;
     var rec = {
+      id: newRecId(),
       t: Date.now(), room: m.room.id, round: m.room.round, seat: me,
       delta: res.delta ? res.delta[me] : 0,
       total: res.totals ? res.totals[me] : 0,
@@ -515,6 +565,7 @@
     var h = loadHist();
     h.unshift(rec);
     saveHist(h);
+    pushCloud(rec);
   }
   function seatRowText(s) {
     if (s.special) return s.special;
@@ -711,14 +762,33 @@
   $('#btnRules').onclick = function () { $('#rulesOverlay').hidden = false; };
   $('#rulesClose').onclick = function () { $('#rulesOverlay').hidden = true; };
   $('#btnAna').onclick = runAnalyze;
-  $('#btnHist').onclick = function () { renderHist(); $('#histOverlay').hidden = false; };
-  $('#btnHist2').onclick = function () { renderHist(); $('#histOverlay').hidden = false; };
+  $('#btnHist').onclick = function () { renderHist(); $('#histOverlay').hidden = false; refreshCloud(); };
+  $('#btnHist2').onclick = function () { renderHist(); $('#histOverlay').hidden = false; refreshCloud(); };
   $('#btnExit2').onclick = function () { $('#btnExit').click(); };
   $('#histClose').onclick = function () { $('#histOverlay').hidden = true; };
+  $('#syncSave').onclick = function () {
+    var v = ($('#syncCode').value || '').trim();
+    if (!/^[A-Za-z0-9_-]{4,24}$/.test(v)) { toast('同步码要 4-24 位：字母、数字、- 或 _'); return; }
+    saveSync(v);
+    toast('同步码已记住，正在同步战绩…');
+    refreshCloud();
+  };
+  $('#syncCode').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') $('#syncSave').click();
+  });
   $('#histClear').onclick = function () {
-    if (!window.confirm('清空所有战绩记录？')) return;
+    var code = loadSync();
+    if (!window.confirm(code ? ('清空战绩？本机和云端（同步码 ' + code + '）都会清掉') : '清空所有战绩记录？')) return;
     saveHist([]);
     renderHist();
+    if (!code) return;
+    fetch('/api/hist', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: code, action: 'clear' })
+    }).then(function (r) { return r.json(); })
+      .then(function (j) { toast(j && j.ok ? '本机和云端都清空了' : '本机清空了，云端没清掉'); })
+      .catch(function () { toast('本机清空了，云端没清掉'); });
   };
   $('#histOverlay').addEventListener('click', function (e) {
     if (e.target === $('#histOverlay')) { $('#histOverlay').hidden = true; return; }
@@ -745,6 +815,8 @@
   (function boot() {
     var nm = loadName();
     if (nm) $('#name').value = nm;
+    var sc = loadSync();
+    if (sc) $('#syncCode').value = sc;
     var q = new URLSearchParams(location.search);
     var r = (q.get('r') || '').replace(/\D/g, '');
     if (r) {
